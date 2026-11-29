@@ -1,7 +1,5 @@
 """API tests against a TF-IDF-only registry (fast, no model download)."""
 
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -114,9 +112,13 @@ def test_parse_requires_input(client):
 
 def test_feedback_hashes_resume_id(client, tmp_path):
     r = client.post("/feedback", json={"job_id": "J1", "resume_id": "alice-resume", "thumbs_up": True})
-    assert r.status_code == 200
-    line = json.loads((tmp_path / "logs" / "feedback.jsonl").read_text().strip())
-    assert line["job_id"] == "J1" and line["resume_id"] != "alice-resume" and "ts" in line
+    assert r.status_code == 200 and r.json()["id"] >= 1
+    rows = client.app.state.feedback_store.recent()
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.job_id == "J1" and row.thumbs_up is True and row.ts is not None
+    assert row.resume_hash != "alice-resume" and len(row.resume_hash) == 16
+    assert (tmp_path / "logs" / "feedback.db").exists()  # SQLite default, no server needed
 
 
 def test_cors_not_wildcard(client):
