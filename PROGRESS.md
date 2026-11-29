@@ -1,5 +1,7 @@
 # 📈 Resume-to-Job Matcher: Project Progress & Delivery Report
 
+> **v1.1 update (2026-11-29):** several claims below were corrected after a re-review. The corpus has 337 distinct jobs (not 50,000), P@5 was uninformative, the ranker wasn't LambdaRank and had train/serve skew, and model artifacts weren't reproducible from the repo. See the addendum in [`docs/INDEPENDENT_AUDIT_REPORT.md`](docs/INDEPENDENT_AUDIT_REPORT.md), current numbers in [`docs/benchmark_results.md`](docs/benchmark_results.md), and the roadmap in [`docs/IMPROVEMENT_PLAN.md`](docs/IMPROVEMENT_PLAN.md).
+
 **Project Status:** Implementation Complete (G1–G5) | Independent Review & Audit Complete (C1–C5)  
 **Date:** October 24, 2026  
 **Target Environment:** 1 CPU, 1–2 GB RAM Container (Free-Tier Compatible)  
@@ -91,19 +93,12 @@ Full audit details: [`docs/INDEPENDENT_AUDIT_REPORT.md`](docs/INDEPENDENT_AUDIT_
 
 ## 6. How to Verify & Reproduce Locally
 
-1. **Run Unit & Integration Tests:**
-   ```powershell
-   pytest -v tests/test_pipeline.py
-   ```
-2. **Run Benchmark Evaluation:**
-   ```powershell
-   python scripts/evaluate.py
-   ```
-3. **Launch the Web App:**
-   ```powershell
-   streamlit run src/ui/app.py
-   ```
-4. **Launch the FastAPI Server:**
-   ```powershell
-   uvicorn src.api.main:app --reload --port 8000
-   ```
+See the Quickstart in [`README.md`](README.md). In short:
+
+```powershell
+python -m backend.scripts.build_artifacts
+pytest -q
+python -m backend.scripts.evaluate
+uvicorn backend.src.api.main:app --port 8000
+streamlit run frontend/app.py
+```

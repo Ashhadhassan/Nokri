@@ -1,137 +1,148 @@
-# 🎯 Resume-to-Job Matcher: Semantic Search & Explainable Re-Ranking
+# 🎯 Resume-to-Job Matcher
 
-An end-to-end Machine Learning information retrieval system that scores resume-to-job fit, ranks top job opportunities from a corpus of 50,000+ postings, and provides natural-language explainability for missing skills.
+Scores how well a resume fits a job (0–100), ranks the best-matching jobs from an indexed corpus, and explains the result as matched and missing skills.
 
-Built to run comfortably within **free-tier CPU constraints** (1 CPU, 1–2 GB RAM) with **sub-second retrieval latency**.
+There are three interchangeable engines:
 
----
+| Engine | How it works |
+|---|---|
+| `tfidf` | TF-IDF (1–2 grams) cosine similarity. **Default**: best on the human-labelled benchmark. |
+| `faiss` | `all-MiniLM-L6-v2` sentence embeddings + FAISS inner-product search. |
+| `lgbm` | Hybrid retrieval (TF-IDF ∪ FAISS candidates) followed by a LightGBM LambdaRank re-ranker on 8 pairwise features, with Platt-calibrated scores. |
 
-## ⚡ Performance Highlights
-- **TF-IDF Baseline Latency:** ~7.0 ms
-- **FAISS Dense Retrieval (MiniLM):** ~639 ms
-- **Two-Stage LightGBM LambdaRank Latency:** ~422 ms (Target: < 2,000 ms)
-- **Top-5 Relevance Precision (P@5):** `0.8000`
-- **Unified Skills Taxonomy:** 108,000+ mapped aliases and 22,500+ canonical skills (ESCO v1.2.1 + O*NET)
-- **Zero Cost Deployment:** Packaged in a multi-stage Docker container ready for Hugging Face Spaces & Render
+The system runs on 1 CPU and needs less than 1 GB of RAM.
 
 ---
 
-## 🏗️ System Architecture
+## Benchmarks
+
+Full results, with 95% bootstrap confidence intervals, are in [`docs/benchmark_results.md`](docs/benchmark_results.md). Regenerate them with `python -m backend.scripts.evaluate`.
+
+| Engine | NDCG@5 (human labels) | MRR (Good Fit) | `rank_jobs` p50 / p95 |
+|---|---|---|---|
+| random ordering (floor) | 0.662 [0.630–0.692] | 0.466 [0.421–0.513] | n/a |
+| **tfidf** (default) | 0.721 [0.693–0.750] | 0.540 [0.490–0.588] | 4 / 6 ms |
+| faiss | 0.698 [0.666–0.728] | 0.510 [0.463–0.559] | 71 / 86 ms |
+| lgbm | 0.688 [0.654–0.722] | 0.480 [0.431–0.525] | 93 / 108 ms |
+
+222 resume queries from the human-labelled test split. Latency is `rank_jobs` end to end on a CPU-only developer laptop, over the 337-job index, with a cold query cache.
+
+**How to read these numbers**
+- The primary benchmark is the human-labelled [resume-job-description-fit](https://huggingface.co/datasets/cnamuangtoun/resume-job-description-fit) test split. Each query is one resume with its labelled jobs (No / Potential / Good Fit), and only queries with at least 3 jobs and at least 2 distinct labels are kept. None of the test jobs appear in training, but the resumes do overlap with the train split.
+- `random` is the score of a random ordering, i.e. the floor any engine has to beat.
+- The older 100-pair "locked" set is still evaluated, but its labels were generated from skill-overlap rules, so it favours skill-based scorers. It's kept for continuity only.
+- The job corpus has 50,000 postings but only **337 distinct job texts**. The engines index distinct jobs and report how many postings share each one.
+
+---
+
+## Architecture
 
 ```mermaid
-flowchart TD
-    subgraph Data_Pipeline["1. Offline Data Pipeline (Multi-Threaded)"]
-        RawJobs["Raw Jobs (1.7 GB)"] -->|Parallel Chunking (12 Cores)| CleanJobs["jobs_cleaned.parquet (50k rows)"]
-        RawResumes["LiveCareer Resumes"] -->|PII Sanitization & Split| CleanResumes["resumes_clean.parquet (2.4k rows)"]
-        Taxonomy["ESCO + O*NET Taxonomy"] -->|O(1) N-Gram Lookup| CleanSkills["skills_taxonomy.json (108k terms)"]
-        CleanJobs -->|Scikit-Learn TF-IDF| TFIDFModel["models/tfidf_ranker.pkl"]
-        CleanJobs -->|all-MiniLM-L6-v2 Embeddings| FAISSIndex["models/faiss_index.bin (50k vectors)"]
-        HFTrain["HuggingFace Fit Pairs"] -->|5 Feature Signals| LGBMRanker["models/lgbm_ranker.txt"]
+flowchart LR
+    subgraph Offline
+        Jobs[jobs_cleaned.parquet] --> Prep[prepare_corpus: dedupe + canonical skills]
+        Prep --> TFIDF[tfidf_ranker.pkl]
+        Prep --> FAISS[faiss_index.bin + metadata]
+        HF[HF labelled pairs] --> Train[train_ranker: LambdaRank + Platt]
+        TFIDF --> Train
+        Train --> LGBM[lgbm_ranker.txt + calibration]
     end
-
-    subgraph Serving["2. Real-Time Inference & Explainability"]
-        UserResume["Resume (PDF / DOCX / Text)"] --> Parser["Document Parser (pdfplumber)"]
-        Parser --> Extractor["N-Gram Skill Extractor"]
-        Extractor --> TwoStage["Two-Stage Ranker (FAISS Top 50 + LightGBM Re-Ranker)"]
-        TwoStage --> Candidates["Top 10 Ranked Jobs"]
-        Candidates & Extractor --> Explainer["Skill Gap & Justification Engine"]
-        Explainer --> API["FastAPI REST Endpoints (/docs)"]
-        Explainer --> UI["Streamlit Interactive Web App"]
+    subgraph Serving
+        UI[Streamlit UI] -- HTTP --> API[FastAPI]
+        API --> Parser[in-memory PDF/DOCX/TXT parser]
+        API --> Engines{tfidf / faiss / lgbm}
+        Engines --> Explainer[skill-gap explainer]
     end
 ```
 
----
+The UI is a thin HTTP client: models are loaded once, in the API.
 
-## 📂 Repository Structure
+## Repository layout
 ```
-├── data/
-│   ├── processed/
-│   │   ├── jobs_cleaned.parquet      # 50,000 clean, deduplicated job postings
-│   │   ├── resumes_clean.parquet     # 2,483 anonymized resumes (train/val/test)
-│   │   └── skills_taxonomy.json      # 108k mapped skills & synonyms
-│   ├── evaluation/
-│   │   └── test_pairs_100.json       # Locked 100-pair benchmark dataset
-│   └── sample_resumes/               # 30 curated test PDFs across 15 categories
-├── backend/
-│   ├── src/
-│   │   ├── api/                      # FastAPI REST service & Pydantic schemas
-│   │   ├── matching/                 # Skill gap analysis & natural language explainer
-│   │   ├── nlp/                      # Sub-millisecond skill extractor & taxonomy
-│   │   ├── parser/                   # PDF, DOCX, and text resume parsers
-│   │   ├── ranking/                  # BaseJobRanker, TFIDF, FAISS, and LightGBM
-│   │   └── schema.py                 # Shared Pydantic data schemas
-│   ├── scripts/                      # Training, ingestion, and evaluation scripts
-│   ├── tests/                        # Pytest suite (8 unit & integration tests)
-│   ├── Dockerfile                    # Backend Dockerfile
-│   └── requirements.txt              # Backend dependencies
-├── frontend/
-│   ├── app.py                        # Streamlit Interactive Web Application
-│   ├── Dockerfile                    # Frontend Dockerfile
-│   └── requirements.txt              # Frontend dependencies
-├── data/
-│   ├── processed/
-│   │   ├── jobs_cleaned.parquet      # 50,000 clean, deduplicated job postings
-│   │   ├── resumes_clean.parquet     # 2,483 anonymized resumes (train/val/test)
-│   │   └── skills_taxonomy.json      # 108k mapped skills & synonyms
-│   ├── evaluation/
-│   │   └── test_pairs_100.json       # Locked 100-pair benchmark dataset
-│   └── sample_resumes/               # 30 curated test PDFs across 15 categories
-├── models/
-│   ├── tfidf_ranker.pkl              # Fitted TF-IDF baseline model artifact
-│   ├── faiss_index.bin               # 50,000-vector FAISS IndexFlatIP
-│   ├── faiss_metadata.parquet        # Metadata for vector search
-│   └── lgbm_ranker.txt               # Trained LightGBM Re-Ranker booster
-├── docker-compose.yml                # Multi-container orchestration
-└── requirements.txt                  # Consolidated dependencies
+backend/
+  src/
+    api/            FastAPI app (create_app) and request/response models
+    config.py       All paths and limits; override with MATCHER_* env vars
+    engines.py      Loads available engines from artifacts
+    matching/       Skill-gap explanations
+    nlp/            Skill extractor (taxonomy n-grams) and cached sentence embedder
+    parser/         In-memory resume parsing
+    ranking/        Corpus prep, TF-IDF, FAISS, features, two-stage LightGBM
+  scripts/          build_artifacts, train_ranker, evaluate, data prep
+  tests/            pytest suite (unit, API, model)
+frontend/app.py     Streamlit client of the API
+data/processed/     Job corpus, resumes, skills taxonomy (committed)
+models/             LightGBM model + calibration (committed); TF-IDF/FAISS are built
+docs/               Benchmarks, audit report, improvement plan
 ```
 
 ---
 
-## 📊 Benchmark Evaluation (Locked 100 Test Pairs)
-Evaluated across 20 query sessions (100 pairs) representing 10 diverse job categories:
+## Quickstart
 
-| Model Architecture | NDCG@5 | P@5 | MRR (Grade 2) | Latency p95 |
-| :--- | :--- | :--- | :--- | :--- |
-| **TF-IDF Baseline Matcher** | `0.8867` | `0.8000` | `0.7792` | **7.0 ms** |
-| **Dense Semantic (FAISS)** | `0.8224` | `0.8000` | `0.5083` | **639.9 ms** |
-| **Two-Stage LightGBM Re-Ranker** | `0.8323` | `0.8000` | `0.5583` | **422.0 ms** |
-
----
-
-## 🚀 Quickstart & Reproduction
-
-### 1. Run Automated Test Suite
-```bash
-pytest -v backend/tests/test_pipeline.py
-```
-*(All 8 tests pass)*
-
-### 2. Launch the Interactive Web App (Streamlit)
-```bash
-streamlit run frontend/app.py
-```
-Open [http://localhost:8501](http://localhost:8501) in your browser to:
-- Test 1-to-1 matching with visual skill pill badges.
-- Retrieve Top-10 job recommendations across the 50,000 jobs index.
-- Switch between **Two-Stage LightGBM**, **Dense FAISS**, or **TF-IDF Baseline** on the fly.
-
-### 3. Launch the FastAPI Backend
-```bash
-uvicorn backend.src.api.main:app --reload --port 8000
-```
-Explore the interactive Swagger API documentation at [http://localhost:8000/docs](http://localhost:8000/docs).
-
-### 4. Run with Docker Compose
+### Docker
 ```bash
 docker compose up --build
 ```
+- API: http://localhost:8000/docs
+- UI: http://localhost:8501
+
+The API image builds the TF-IDF/FAISS artifacts and bakes in the embedding model at build time, so containers start offline.
+
+### Local
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-dev.txt
+python -m backend.scripts.build_artifacts      # ~1 min; downloads MiniLM on first run
+uvicorn backend.src.api.main:app --port 8000
+streamlit run frontend/app.py                   # in a second terminal
+```
+
+### Tests, lint, evaluation
+```powershell
+pytest -q                     # all tests; -m "not slow" skips the embedding-model tests
+ruff check backend frontend
+python -m backend.scripts.evaluate
+```
+
+### Retraining the re-ranker
+```powershell
+python backend/scripts/download_materials.py   # fetches the HF labelled pairs into data/raw/
+python -m backend.scripts.train_ranker
+```
 
 ---
 
-## 🛡️ Privacy, Fairness & Limitations
-- **Zero Raw Data Retention:** Resumes are parsed in memory; temporary files are automatically purged immediately after text extraction.
-- **PII Scrubbing:** Phone numbers, email addresses, and URLs are scrubbed from training datasets with zero residual leaks observed in sample audits.
-- **Fairness & Demographic Invariance:** Evaluated under candidate name and gender perturbations (`John Smith` vs. `Jane Smith` vs. `Muhammad Ali` vs. anonymous). Yielded **`0.0000` score drift**, confirming demographic invariance.
-- **Advisory Role:** This system is engineered as a candidate empowerment and skill-gap identification tool, never as an automated candidate filtering/rejection engine.
-- **Independent Audit:** Full C1–C5 review report available in [`docs/INDEPENDENT_AUDIT_REPORT.md`](docs/INDEPENDENT_AUDIT_REPORT.md).
+## API
 
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health/live`, `/health/ready` | Liveness, and readiness with the list of loaded engines |
+| GET | `/engines` | Available engines and the default |
+| POST | `/parse` | Upload a PDF/DOCX/TXT (max 2 MB) or send `text` form data. Returns text, skills and experience years |
+| POST | `/match` | `{resume_text, job_description, job_title?, model?}`. Returns score, matched/missing skills and an explanation |
+| POST | `/rank` | `{resume_text, top_k (1–50), model?, filters?: {location, company, title}}`. Returns ranked jobs |
+| POST | `/feedback` | Thumbs up/down on a result (resume IDs are stored hashed) |
+
+`model` is one of `tfidf`, `faiss` or `lgbm`. An engine that isn't loaded returns 422.
+
+### Configuration
+All settings live in [`backend/src/config.py`](backend/src/config.py). Override them with environment variables, for example:
+
+- `MATCHER_MODELS_DIR`
+- `MATCHER_DEFAULT_ENGINE`
+- `MATCHER_CORS_ORIGINS='["https://app.example"]'`
+- `MATCHER_MAX_UPLOAD_BYTES`
+- `WEB_CONCURRENCY` (number of uvicorn workers)
+
+---
+
+## Privacy, fairness & limitations
+- **No resume storage.** Uploads are parsed in memory and never written to disk. Feedback logs contain only a hashed resume ID.
+- **Training data is anonymised.** PII (emails, phone numbers, URLs) is scrubbed from the training resumes.
+- **Fairness check is limited.** Swapping candidate names doesn't change scores, but the check is narrow: the engines don't see names at all. Proxy attributes (schools, locations, career gaps) haven't been audited yet.
+- **Advisory only.** This is a skill-gap and job-discovery tool, not a system for screening or rejecting candidates.
+- **Small corpus.** 337 distinct jobs, and the text is synthetic. Treat the rankings as a demo of the method, not as labour-market coverage.
+- **Roadmap.** See [`docs/IMPROVEMENT_PLAN.md`](docs/IMPROVEMENT_PLAN.md). Earlier audit claims are corrected in the addendum to [`docs/INDEPENDENT_AUDIT_REPORT.md`](docs/INDEPENDENT_AUDIT_REPORT.md).

@@ -1,0 +1,9 @@
+# Local development: API + UI + test/lint tooling.
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-dev.txt
+-r backend/requirements.txt
+-r frontend/requirements.txt
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.6
+tabulate==0.10.0

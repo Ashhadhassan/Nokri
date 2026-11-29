@@ -1,159 +1,142 @@
 """
-Two-Stage Learned Re-Ranker using LightGBM (LambdaRank).
-Implements BaseJobRanker contract:
-- Stage 1: Candidate Generation via FAISSDenseRetriever (Top 50)
-- Stage 2: Re-Ranking via LightGBM using multi-signal engineered features
+Two-stage ranker.
+
+Stage 1 (hybrid retrieval): the union of FAISS dense top-N and TF-IDF lexical
+top-N candidates.
+Stage 2: a LightGBM LambdaRank model re-orders candidates using the features in
+``ranking.features``. Raw model scores are mapped to 0-100 by one isotonic
+calibration curve, used for both ``score_pair`` and ``rank_jobs`` so the same
+pair always gets the same score.
 """
 
-import os
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from typing import List, Dict, Any, Optional
 
-try:
-    from src.ranking.base import BaseJobRanker
-    from src.ranking.faiss_retriever import FAISSDenseRetriever
-    from src.ranking.tfidf_ranker import TFIDFJobRanker
-    from src.ranking.features import extract_pairwise_features
-    from src.nlp.skill_extractor import extract_skills_from_text
-except ImportError:
-    from backend.src.ranking.base import BaseJobRanker
-    from backend.src.ranking.faiss_retriever import FAISSDenseRetriever
-    from backend.src.ranking.tfidf_ranker import TFIDFJobRanker
-    from backend.src.ranking.features import extract_pairwise_features
-    from backend.src.nlp.skill_extractor import extract_skills_from_text
+from backend.src.config import MissingArtifactError, get_settings
+from backend.src.nlp.skill_extractor import extract_skills_from_text
+from backend.src.parser.resume_parser import estimate_experience_years
+from backend.src.ranking.base import BaseJobRanker, build_results, top_k_indices
+from backend.src.ranking.corpus import apply_filters
+from backend.src.ranking.faiss_retriever import FAISSDenseRetriever
+from backend.src.ranking.features import FEATURE_NAMES, build_features, required_years
+from backend.src.ranking.tfidf_ranker import TFIDFJobRanker
 
-def get_default_lgbm_path():
-    candidates = [
-        os.path.join("models", "lgbm_ranker.txt"),
-        os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "lgbm_ranker.txt"),
-        os.path.join(os.path.dirname(__file__), "..", "..", "models", "lgbm_ranker.txt"),
-    ]
-    for c in candidates:
-        if os.path.exists(c):
-            return os.path.abspath(c)
-    return os.path.abspath(candidates[0])
 
-LGBM_MODEL_PATH = get_default_lgbm_path()
+def pair_feature_matrix(resume_text: str, job_texts: Sequence[str], embedder, tfidf: TFIDFJobRanker) -> np.ndarray:
+    """Features for one resume against free-text jobs. Used by training, evaluation and ``score_pairs``."""
+    job_texts = list(job_texts)
+    q = embedder.encode_query(resume_text)
+    sem = embedder.encode_many_cached(job_texts) @ q
+    res_vec = tfidf.transform(resume_text)
+    lex = (tfidf.vectorizer.transform(job_texts) @ res_vec.T).toarray().ravel()
+    return build_features(
+        semantic_sims=sem,
+        tfidf_sims=lex,
+        resume_skills=extract_skills_from_text(resume_text),
+        job_skills=[extract_skills_from_text(t) for t in job_texts],
+        resume_years=estimate_experience_years(resume_text),
+        job_required_years=[required_years(t) for t in job_texts],
+    )
+
+
+class ScoreCalibrator:
+    """Platt scaling: score = 100 * sigmoid(a * raw + b), fitted on validation data.
+
+    Strictly increasing (a > 0), so it never changes the model's ordering. A
+    step-wise isotonic curve was tried first; it flattened most candidates onto
+    the same score and destroyed the ranking.
+    """
+
+    def __init__(self, a: float, b: float):
+        if a <= 0:
+            raise ValueError("calibration slope must be positive")
+        self.a, self.b = float(a), float(b)
+
+    def __call__(self, raw) -> np.ndarray:
+        z = self.a * np.asarray(raw, dtype=np.float64) + self.b
+        return np.round(100.0 / (1.0 + np.exp(-z)), 2)
+
+    def to_json(self, path: Path) -> None:
+        Path(path).write_text(json.dumps({"method": "platt", "a": self.a, "b": self.b}))
+
+    @classmethod
+    def from_json(cls, path: Path) -> "ScoreCalibrator":
+        d = json.loads(Path(path).read_text())
+        if d.get("method") != "platt":
+            raise MissingArtifactError(Path(path), reason="is in an outdated format")
+        return cls(d["a"], d["b"])
+
 
 class TwoStageLGBMRanker(BaseJobRanker):
-    def __init__(
-        self,
-        retriever: Optional[FAISSDenseRetriever] = None,
-        tfidf: Optional[TFIDFJobRanker] = None,
-        model_path: str = LGBM_MODEL_PATH
-    ):
-        self.retriever = retriever or FAISSDenseRetriever()
-        self.tfidf = tfidf or TFIDFJobRanker.load()
-        self.model_path = model_path
-        self.booster: Optional[lgb.Booster] = None
-        self.is_fitted = False
+    name = "lgbm"
 
-        if os.path.exists(model_path):
-            self.load()
+    def __init__(self, retriever: FAISSDenseRetriever, tfidf: TFIDFJobRanker,
+                 booster: lgb.Booster, calibrator: ScoreCalibrator,
+                 candidates: Optional[int] = None):
+        self.retriever = retriever
+        self.tfidf = tfidf
+        self.booster = booster
+        self.calibrator = calibrator
+        self.candidates = candidates or get_settings().rerank_candidates
+        if list(retriever.meta["job_id"]) != list(tfidf.meta["job_id"]):
+            raise ValueError("FAISS and TF-IDF artifacts were built from different corpora; rebuild both.")
+        self.meta = tfidf.meta
+        # Precomputed from job_document_text at build time (see ranking.corpus), so
+        # score_pair(resume, job_document_text(job)) and rank_jobs agree.
+        self._job_years = [None if pd.isna(v) else float(v) for v in self.meta["required_years"]]
+        if booster.num_feature() != len(FEATURE_NAMES):
+            raise MissingArtifactError(get_settings().lgbm_path, reason="was trained with a different feature set")
 
-    def fit(self, training_data: Any) -> None:
-        """Fits or updates LightGBM model on pairwise feature dataset."""
-        if isinstance(training_data, str) and os.path.exists(training_data):
-            self.booster = lgb.Booster(model_file=training_data)
-            self.is_fitted = True
-            return
+    @classmethod
+    def load(cls, retriever: FAISSDenseRetriever, tfidf: TFIDFJobRanker,
+             model_path: Optional[Path] = None, calibration_path: Optional[Path] = None) -> "TwoStageLGBMRanker":
+        s = get_settings()
+        model_path, calibration_path = Path(model_path or s.lgbm_path), Path(calibration_path or s.lgbm_calibration_path)
+        for p in (model_path, calibration_path):
+            if not p.exists():
+                raise MissingArtifactError(p)
+        return cls(retriever, tfidf, lgb.Booster(model_file=str(model_path)), ScoreCalibrator.from_json(calibration_path))
 
-    def score_pair(self, resume_text: str, job_description: str) -> float:
-        """Scores a single pair using the two-stage model."""
-        sem_sim = self.retriever.score_pair(resume_text, job_description) / 100.0
-        tfidf_sim = self.tfidf.score_pair(resume_text, job_description) / 100.0
-        
-        res_skills = extract_skills_from_text(resume_text)
-        job_skills = extract_skills_from_text(job_description)
-        
-        feat = extract_pairwise_features(
-            semantic_sim=sem_sim,
-            tfidf_sim=tfidf_sim,
-            resume_skills=res_skills,
-            job_skills=job_skills,
-            resume_text=resume_text,
-            job_title="Target Job"
-        ).reshape(1, -1)
+    # -------------------------------------------------------------- scoring
+    def _predict(self, X: np.ndarray) -> np.ndarray:
+        return self.calibrator(self.booster.predict(X))
 
-        if self.booster is not None:
-            raw_score = float(self.booster.predict(feat)[0])
-            # Sigmoid normalization to 0-100 range
-            score = 100.0 / (1.0 + np.exp(-raw_score * 2.0))
-        else:
-            # Fallback ensemble
-            score = (sem_sim * 0.6 + tfidf_sim * 0.2 + (len(set(res_skills).intersection(set(job_skills))) / max(1, len(job_skills))) * 0.2) * 100.0
-
-        return round(float(np.clip(score, 0.0, 100.0)), 2)
+    def score_pairs(self, resume_text: str, job_texts: Sequence[str]) -> np.ndarray:
+        return self._predict(pair_feature_matrix(resume_text, job_texts, self.retriever.embedder, self.tfidf))
 
     def rank_jobs(
-        self,
-        resume_text: str,
-        top_k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        self, resume_text: str, top_k: int = 10, filters: Optional[Dict[str, Any]] = None
     ) -> List[Dict[str, Any]]:
-        """
-        Stage 1: Retrieve top 50 candidates via FAISS
-        Stage 2: Re-rank using LightGBM model
-        """
-        # Candidate generation (retrieve top 50 candidates)
-        candidates = self.retriever.rank_jobs(resume_text, top_k=50, filters=filters)
-        if not candidates:
+        # Stage 1: hybrid candidate generation.
+        dense_idx, _ = self.retriever.search(resume_text, self.candidates, filters)
+        res_vec = self.tfidf.transform(resume_text)
+        lex_all = self.tfidf.similarities_to_corpus(res_vec)
+        mask = apply_filters(self.meta, filters).to_numpy() if filters else None
+        lex_idx = top_k_indices(lex_all, self.candidates, mask)
+        cand = np.unique(np.concatenate([dense_idx, lex_idx]).astype(int))
+        if len(cand) == 0:
             return []
 
-        res_skills = extract_skills_from_text(resume_text)
-        
-        # Build feature matrix for candidate jobs
-        features_list = []
-        for cand in candidates:
-            sem_sim = cand["score"] / 100.0
-            tfidf_sim = self.tfidf.score_pair(resume_text, cand.get("description", cand["title"])) / 100.0
-            job_skills = cand.get("skills", [])
-            
-            feat = extract_pairwise_features(
-                semantic_sim=sem_sim,
-                tfidf_sim=tfidf_sim,
-                resume_skills=res_skills,
-                job_skills=job_skills,
-                resume_text=resume_text,
-                job_title=cand["title"]
-            )
-            features_list.append(feat)
+        # Stage 2: features for every candidate in one pass.
+        q = self.retriever.embedder.encode_query(resume_text)
+        sem = np.asarray([self.retriever.index.reconstruct(int(i)) for i in cand]) @ q
+        X = build_features(
+            semantic_sims=sem,
+            tfidf_sims=lex_all[cand],
+            resume_skills=extract_skills_from_text(resume_text),
+            job_skills=[self.meta.at[int(i), "skills"] for i in cand],
+            resume_years=estimate_experience_years(resume_text),
+            job_required_years=[self._job_years[int(i)] for i in cand],
+        )
+        raw = self.booster.predict(X)
+        order = np.argsort(-raw, kind="stable")[:top_k]
+        return build_results(self.meta, cand[order], self.calibrator(raw[order]))
 
-        X = np.array(features_list)
-        
-        if self.booster is not None:
-            pred_scores = self.booster.predict(X)
-        else:
-            # Weighted ensemble if booster not yet trained
-            pred_scores = X[:, 0] * 0.55 + X[:, 1] * 0.20 + X[:, 2] * 0.25
-
-        # Sort candidates by re-ranker score
-        sorted_indices = np.argsort(-pred_scores)
-        
-        final_ranked = []
-        for rank_idx, idx in enumerate(sorted_indices[:top_k], start=1):
-            cand = candidates[idx]
-            calibrated_score = round(float(np.clip((pred_scores[idx] + 1.0) * 50.0 if self.booster else pred_scores[idx] * 100.0, 0.0, 100.0)), 2)
-            final_ranked.append({
-                "rank": rank_idx,
-                "job_id": cand["job_id"],
-                "title": cand["title"],
-                "company": cand["company"],
-                "location": cand["location"],
-                "score": calibrated_score,
-                "skills": cand.get("skills", []),
-                "description": cand.get("description", "")
-            })
-
-        return final_ranked
-
-    def save(self) -> None:
-        if self.booster:
-            os.makedirs(os.path.dirname(self.model_path), exist_ok=True)
-            self.booster.save_model(self.model_path)
-
-    def load(self) -> None:
-        self.booster = lgb.Booster(model_file=self.model_path)
-        self.is_fitted = True
+    @property
+    def total_indexed(self) -> int:
+        return len(self.meta)

@@ -1,66 +1,54 @@
 """
-Skill Gap Analysis and Explanation Engine.
-Computes matched skills, missing skills, and plain-language justifications for match scores.
-Truthful and strictly grounded in textual evidence.
+Skill-gap analysis and plain-language explanations, grounded only in skills
+actually found in the resume and the job text.
 """
 
-from typing import List, Dict, Set, Any
-try:
-    from src.schema import MatchResult
-except ImportError:
-    from backend.src.schema import MatchResult
+from typing import List, Optional
 
-class SkillExplainer:
-    def explain_match(
-        self,
-        score: float,
-        resume_skills: List[str],
-        job_skills: List[str],
-        job_title: str = "Target Role",
-        company: str = ""
-    ) -> MatchResult:
-        res_set: Set[str] = set(resume_skills)
-        job_set: Set[str] = set(job_skills)
+from backend.src.schema import MatchResult
 
-        # Matched and missing
-        matched = sorted(list(res_set.intersection(job_set)))
-        missing = sorted(list(job_set.difference(res_set)))
 
-        # Natural language summary
-        if not job_skills:
-            explanation = f"General profile match for {job_title} based on semantic text similarity."
-        elif len(matched) == 0:
-            top_missing = ", ".join(missing[:4])
-            explanation = f"Low skill overlap. Missing key required qualifications: {top_missing}."
-        elif len(missing) == 0:
-            top_matched = ", ".join(matched[:4])
-            explanation = f"Excellent skill alignment! Candidate demonstrates core skills: {top_matched}."
-        else:
-            top_matched = ", ".join(matched[:4])
-            top_missing = ", ".join(missing[:3])
-            overlap_pct = (len(matched) / len(job_set)) * 100
-            explanation = (
-                f"Solid fit ({overlap_pct:.0f}% skill coverage). Demonstrates {top_matched}. "
-                f"Could strengthen profile by acquiring or highlighting: {top_missing}."
-            )
+def _fit_label(coverage: float) -> str:
+    if coverage >= 0.75:
+        return "Strong skill fit"
+    if coverage >= 0.4:
+        return "Partial skill fit"
+    return "Weak skill fit"
 
-        return MatchResult(
-            score=round(score, 1),
-            matched_skills=matched,
-            missing_skills=missing,
-            explanation=explanation,
-            title=job_title,
-            company=company
-        )
-
-# Global helper
-_explainer = SkillExplainer()
 
 def explain_match(
     score: float,
     resume_skills: List[str],
     job_skills: List[str],
-    job_title: str = "Target Role",
-    company: str = ""
+    job_title: Optional[str] = "Target Role",
+    company: Optional[str] = "",
 ) -> MatchResult:
-    return _explainer.explain_match(score, resume_skills, job_skills, job_title, company)
+    res = set(resume_skills)
+    job = set(job_skills)
+    matched = sorted(res & job)
+    missing = sorted(job - res)
+
+    if not job:
+        explanation = (
+            f"No specific skills were detected in the {job_title} posting, so this score "
+            "reflects overall text similarity only."
+        )
+    elif not matched:
+        explanation = f"No required skills found in the resume. Missing: {', '.join(missing[:4])}."
+    elif not missing:
+        explanation = f"All {len(job)} detected skills are covered, including {', '.join(matched[:4])}."
+    else:
+        coverage = len(matched) / len(job)
+        explanation = (
+            f"{_fit_label(coverage)} ({coverage:.0%} of {len(job)} skills). Shows {', '.join(matched[:4])}. "
+            f"To close the gap, build or highlight: {', '.join(missing[:3])}."
+        )
+
+    return MatchResult(
+        score=round(float(score), 1),
+        matched_skills=matched,
+        missing_skills=missing,
+        explanation=explanation,
+        title=job_title,
+        company=company,
+    )
