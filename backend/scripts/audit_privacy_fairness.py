@@ -1,8 +1,7 @@
 """Privacy, Fairness, and Claims Audit."""
-import re, sys, os
-import pandas as pd
+import re
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import pandas as pd
 
 print("=== C4: PRIVACY & FAIRNESS ===")
 
@@ -34,7 +33,8 @@ for t in sample:
 print(f'  Email leaks in 50-sample: {email_leaks}')
 
 # Fairness: name/gender swap score invariance
-from src.ranking.tfidf_ranker import TFIDFJobRanker
+from backend.src.ranking.tfidf_ranker import TFIDFJobRanker  # noqa: E402
+
 ranker = TFIDFJobRanker.load()
 base = 'Software engineer with 5 years Python experience building REST APIs and microservices.'
 job = 'Looking for senior Python engineer to build cloud microservices.'

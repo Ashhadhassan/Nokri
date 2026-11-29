@@ -1,135 +1,96 @@
 """
-TF-IDF Baseline Matcher and Ranker.
-Implements BaseJobRanker contract using Scikit-Learn TfidfVectorizer and Cosine Similarity.
-Provides deterministic, fast baseline matching and Top-K retrieval across the 50,000 jobs corpus.
+TF-IDF lexical ranker: scikit-learn TfidfVectorizer plus cosine similarity
+(a sparse dot product, since rows are L2-normalised).
 """
 
-import os
-import pickle
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+import joblib
 import numpy as np
 import pandas as pd
-from typing import List, Dict, Any, Optional
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 
-try:
-    from src.ranking.base import BaseJobRanker
-    from src.schema import JOB_ID_COL, JOB_TITLE_COL, JOB_DESC_COL, JOB_SKILLS_COL, JOB_COMPANY_COL, JOB_LOCATION_COL
-except ImportError:
-    from backend.src.ranking.base import BaseJobRanker
-    from backend.src.schema import JOB_ID_COL, JOB_TITLE_COL, JOB_DESC_COL, JOB_SKILLS_COL, JOB_COMPANY_COL, JOB_LOCATION_COL
+from backend.src.config import MissingArtifactError, get_settings
+from backend.src.ranking.base import BaseJobRanker, build_results, to_score, top_k_indices
+from backend.src.ranking.corpus import META_COLUMNS, apply_filters, job_document_text
 
-def get_default_tfidf_path():
-    candidates = [
-        os.path.join("models", "tfidf_ranker.pkl"),
-        os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "tfidf_ranker.pkl"),
-        os.path.join(os.path.dirname(__file__), "..", "..", "models", "tfidf_ranker.pkl"),
-    ]
-    for c in candidates:
-        if os.path.exists(c):
-            return os.path.abspath(c)
-    return os.path.abspath(candidates[0])
+ARTIFACT_VERSION = 3
 
-MODEL_ARTIFACT_PATH = get_default_tfidf_path()
 
 class TFIDFJobRanker(BaseJobRanker):
-    def __init__(
-        self,
-        max_features: int = 25000,
-        ngram_range: tuple = (1, 2),
-        stop_words: str = "english"
-    ):
+    name = "tfidf"
+
+    def __init__(self, max_features: int = 30000, ngram_range: tuple = (1, 2)):
         self.vectorizer = TfidfVectorizer(
-            max_features=max_features,
-            ngram_range=ngram_range,
-            stop_words=stop_words,
-            sublinear_tf=True
+            max_features=max_features, ngram_range=ngram_range, stop_words="english", sublinear_tf=True
         )
         self.job_matrix = None
-        self.jobs_metadata: List[Dict[str, Any]] = []
+        self.meta: pd.DataFrame = pd.DataFrame(columns=META_COLUMNS)
         self.is_fitted = False
 
-    def _prepare_job_text(self, row: dict) -> str:
-        title = row.get("title", "")
-        role = row.get("role", "")
-        desc = row.get("description", "")
-        skills = " ".join(row.get("skills", []))
-        return f"{title} {role} {skills} {desc}"
-
-    def fit(self, jobs_df: Any) -> None:
-        """Fits TF-IDF vectorizer on 50,000 jobs corpus and indexes matrix."""
-        if isinstance(jobs_df, str):
-            jobs_df = pd.read_parquet(jobs_df)
-
-        print(f"Fitting TF-IDF on {len(jobs_df)} jobs corpus...")
-        corpus = [self._prepare_job_text(row) for row in jobs_df.to_dict(orient="records")]
-        
-        self.job_matrix = self.vectorizer.fit_transform(corpus)
-        self.jobs_metadata = jobs_df[[
-            "job_id", "title", "role", "company", "location", "skills"
-        ]].to_dict(orient="records")
+    # ------------------------------------------------------------------ fit
+    def fit(self, docs: pd.DataFrame) -> "TFIDFJobRanker":
+        """Fit on a prepared corpus (see ranking.corpus.prepare_corpus)."""
+        corpus = [job_document_text(r) for r in docs.to_dict(orient="records")]
+        self.job_matrix = self.vectorizer.fit_transform(corpus).tocsr()
+        self.meta = docs[META_COLUMNS].reset_index(drop=True)
         self.is_fitted = True
-        print(f"TF-IDF fitted. Vocabulary size: {len(self.vectorizer.vocabulary_)}, Matrix shape: {self.job_matrix.shape}")
+        return self
 
-    def score_pair(self, resume_text: str, job_description: str) -> float:
-        """Calculates 0-100 cosine match score between a resume and single job."""
+    # -------------------------------------------------------------- scoring
+    def _check(self):
         if not self.is_fitted:
-            raise RuntimeError("TFIDFJobRanker is not fitted yet.")
+            raise RuntimeError("TFIDFJobRanker is not fitted.")
 
-        res_vec = self.vectorizer.transform([resume_text])
-        job_vec = self.vectorizer.transform([job_description])
-        sim = cosine_similarity(res_vec, job_vec)[0][0]
-        # Scale to 0-100 range
-        score = float(np.clip(sim * 100.0, 0.0, 100.0))
-        return round(score, 2)
+    def transform(self, text: str):
+        self._check()
+        return self.vectorizer.transform([text])
+
+    def score_pairs(self, resume_text: str, job_texts: Sequence[str]) -> np.ndarray:
+        res = self.transform(resume_text)
+        jobs = self.vectorizer.transform(list(job_texts))
+        return to_score((jobs @ res.T).toarray().ravel())
+
+    def similarities_to_corpus(self, resume_vec, rows: Optional[Sequence[int]] = None) -> np.ndarray:
+        """Cosine similarity (0-1) of a transformed resume against corpus rows."""
+        matrix = self.job_matrix if rows is None else self.job_matrix[np.asarray(rows, dtype=int)]
+        return (matrix @ resume_vec.T).toarray().ravel()
 
     def rank_jobs(
-        self,
-        resume_text: str,
-        top_k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        self, resume_text: str, top_k: int = 10, filters: Optional[Dict[str, Any]] = None
     ) -> List[Dict[str, Any]]:
-        """Retrieves and ranks the top_k best matching jobs for the given resume."""
-        if not self.is_fitted or self.job_matrix is None:
-            raise RuntimeError("TFIDFJobRanker is not fitted yet.")
+        sims = self.similarities_to_corpus(self.transform(resume_text))
+        mask = apply_filters(self.meta, filters).to_numpy() if filters else None
+        idx = top_k_indices(sims, top_k, mask)
+        return build_results(self.meta, idx, to_score(sims[idx]))
 
-        res_vec = self.vectorizer.transform([resume_text])
-        # Vectorized cosine similarity: dot product of normalized vectors
-        scores = (self.job_matrix * res_vec.T).toarray().flatten()
+    @property
+    def total_indexed(self) -> int:
+        return len(self.meta)
 
-        # Fast argpartition for top_k indices
-        if top_k >= len(scores):
-            top_indices = np.argsort(-scores)
-        else:
-            partitioned = np.argpartition(-scores, top_k)[:top_k]
-            top_indices = partitioned[np.argsort(-scores[partitioned])]
-
-        results = []
-        for rank_idx, idx in enumerate(top_indices[:top_k], start=1):
-            meta = self.jobs_metadata[idx]
-            score_val = round(float(np.clip(scores[idx] * 100.0, 0.0, 100.0)), 2)
-            results.append({
-                "rank": rank_idx,
-                "job_id": meta["job_id"],
-                "title": meta["title"],
-                "company": meta["company"],
-                "location": meta["location"],
-                "score": score_val,
-                "skills": meta.get("skills", [])
-            })
-
-        return results
-
-    def save(self, filepath: str = MODEL_ARTIFACT_PATH) -> None:
-        """Serializes fitted ranker to disk."""
-        os.makedirs(os.path.dirname(filepath), exist_ok=True)
-        with open(filepath, "wb") as f:
-            pickle.dump(self, f)
-        print(f"TF-IDF model artifact saved to {filepath}")
+    # ------------------------------------------------------------ persist
+    def save(self, path: Optional[Path] = None) -> Path:
+        path = Path(path or get_settings().tfidf_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(
+            {"version": ARTIFACT_VERSION, "vectorizer": self.vectorizer,
+             "matrix": self.job_matrix, "meta": self.meta},
+            path,
+        )
+        return path
 
     @classmethod
-    def load(cls, filepath: str = MODEL_ARTIFACT_PATH) -> "TFIDFJobRanker":
-        """Loads fitted ranker from disk."""
-        with open(filepath, "rb") as f:
-            model = pickle.load(f)
+    def load(cls, path: Optional[Path] = None) -> "TFIDFJobRanker":
+        path = Path(path or get_settings().tfidf_path)
+        if not path.exists():
+            raise MissingArtifactError(path)
+        blob = joblib.load(path)
+        if not isinstance(blob, dict) or blob.get("version") != ARTIFACT_VERSION:
+            raise MissingArtifactError(path, reason="is in an outdated format")
+        model = cls.__new__(cls)
+        model.vectorizer = blob["vectorizer"]
+        model.job_matrix = blob["matrix"]
+        model.meta = blob["meta"]
+        model.is_fitted = True
         return model

@@ -1,0 +1,48 @@
+"""
+Builds every serving artifact from data/processed:
+
+    models/tfidf_ranker.pkl        TF-IDF vectorizer + matrix over distinct jobs
+    models/faiss_index.bin         MiniLM embeddings of the same jobs
+    models/faiss_metadata.parquet  job metadata, row-aligned with both indexes
+
+Usage (from the repo root):
+    python -m backend.scripts.build_artifacts            # TF-IDF + FAISS
+    python -m backend.scripts.build_artifacts --no-dense # TF-IDF only (no model download)
+
+The LightGBM re-ranker is trained separately: python -m backend.scripts.train_ranker
+"""
+
+import argparse
+import time
+
+import pandas as pd
+
+from backend.src.config import get_settings
+from backend.src.ranking.corpus import prepare_corpus
+from backend.src.ranking.tfidf_ranker import TFIDFJobRanker
+
+
+def build(dense: bool = True) -> None:
+    s = get_settings()
+    t0 = time.time()
+    raw = pd.read_parquet(s.jobs_path)
+    docs = prepare_corpus(raw)
+    print(f"Corpus: {len(raw):,} postings -> {len(docs):,} distinct jobs after content de-duplication")
+
+    tfidf = TFIDFJobRanker().fit(docs)
+    print(f"TF-IDF: vocab={len(tfidf.vectorizer.vocabulary_):,} saved to {tfidf.save()}")
+
+    if dense:
+        from backend.src.ranking.faiss_retriever import FAISSDenseRetriever
+
+        retriever = FAISSDenseRetriever().fit(docs)
+        retriever.save()
+        print(f"FAISS: {retriever.index.ntotal:,} vectors saved to {s.faiss_index_path}")
+
+    print(f"Done in {time.time() - t0:.1f}s")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--no-dense", action="store_true", help="skip the FAISS index (no embedding model needed)")
+    build(dense=not ap.parse_args().no_dense)

@@ -5,15 +5,15 @@ extract skills, and partition train/val/test splits into data/processed/resumes_
 """
 
 import os
-import sys
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-import pandas as pd
-import numpy as np
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.nlp.skill_extractor import extract_skills_from_text
+import numpy as np
+import pandas as pd
+
+from backend.src.nlp.skill_extractor import extract_skills_from_text
+
 
 def mask_pii(text: str) -> str:
     if not isinstance(text, str):

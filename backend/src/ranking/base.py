@@ -1,45 +1,65 @@
 """
-Abstract Base Class defining the contract for all Job Rankers in the project.
-All implementations (TF-IDF, FAISS Dense Retriever, LightGBM Re-Ranker) adhere to this.
+Contract shared by every job ranker (TF-IDF, FAISS dense retriever, LightGBM re-ranker).
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional, Sequence
+
+import numpy as np
+import pandas as pd
 
 
 class BaseJobRanker(ABC):
-    """Abstract interface for scoring and ranking jobs given a resume."""
+    name: str = "base"
 
     @abstractmethod
-    def fit(self, jobs_df: Any) -> None:
-        """
-        Fit or index the ranking model on a corpus of cleaned jobs.
-        :param jobs_df: pandas DataFrame or path to parquet containing cleaned jobs.
-        """
-        pass
+    def score_pairs(self, resume_text: str, job_texts: Sequence[str]) -> np.ndarray:
+        """Scores (0-100) of one resume against several job texts."""
 
-    @abstractmethod
     def score_pair(self, resume_text: str, job_description: str) -> float:
-        """
-        Calculates a relevance/match score between a resume and a single job description.
-        :param resume_text: Plain text of candidate resume.
-        :param job_description: Plain text of job description.
-        :return: Float score between 0.0 and 100.0.
-        """
-        pass
+        return float(self.score_pairs(resume_text, [job_description])[0])
 
     @abstractmethod
     def rank_jobs(
-        self,
-        resume_text: str,
-        top_k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        self, resume_text: str, top_k: int = 10, filters: Optional[Dict[str, Any]] = None
     ) -> List[Dict[str, Any]]:
+        """Top-k jobs from the indexed corpus, best first.
+
+        Each item has: rank, job_id, title, company, location, score (0-100),
+        skills, posting_count. ``filters`` may contain location/company/title
+        substrings; filtered searches still return up to ``top_k`` results.
         """
-        Retrieves and ranks the top_k most relevant jobs for a given resume.
-        :param resume_text: Plain text of candidate resume.
-        :param top_k: Number of jobs to return (default 10).
-        :param filters: Optional metadata filters (e.g. {'location': 'Remote'}).
-        :return: List of dicts with keys: ['job_id', 'title', 'company', 'location', 'score']
-        """
-        pass
+
+
+def to_score(sim: np.ndarray) -> np.ndarray:
+    """Cosine similarity -> 0-100 score."""
+    return np.round(np.clip(np.asarray(sim, dtype=np.float64) * 100.0, 0.0, 100.0), 2)
+
+
+def build_results(meta: pd.DataFrame, indices: Sequence[int], scores: Sequence[float]) -> List[Dict[str, Any]]:
+    out = []
+    for rank, (idx, score) in enumerate(zip(indices, scores), start=1):
+        row = meta.iloc[int(idx)]
+        out.append({
+            "rank": rank,
+            "job_id": str(row["job_id"]),
+            "title": row["title"],
+            "company": row["company"],
+            "location": row["location"],
+            "score": round(float(score), 2),
+            "skills": list(row["skills"]) if row["skills"] is not None else [],
+            "posting_count": int(row.get("posting_count", 1)),
+        })
+    return out
+
+
+def top_k_indices(scores: np.ndarray, k: int, mask: Optional[np.ndarray] = None) -> np.ndarray:
+    scores = np.asarray(scores, dtype=np.float64).copy()
+    if mask is not None:
+        scores[~mask] = -np.inf
+        k = min(k, int(mask.sum()))
+    k = min(k, len(scores))
+    if k <= 0:
+        return np.array([], dtype=int)
+    part = np.argpartition(-scores, k - 1)[:k]
+    return part[np.argsort(-scores[part], kind="stable")]
