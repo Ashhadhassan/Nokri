@@ -1,164 +1,103 @@
 """
-Dense Semantic Retriever using Sentence-Transformers (all-MiniLM-L6-v2) and FAISS.
-Implements BaseJobRanker contract for sub-second semantic retrieval across 50,000 jobs.
+Dense semantic retriever: MiniLM sentence embeddings + FAISS inner-product index
+(cosine similarity on normalised vectors).
 """
 
-import os
-import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+import faiss
 import numpy as np
 import pandas as pd
-from typing import List, Dict, Any, Optional
-import faiss
-from sentence_transformers import SentenceTransformer
 
-try:
-    from src.ranking.base import BaseJobRanker
-except ImportError:
-    from backend.src.ranking.base import BaseJobRanker
+from backend.src.config import MissingArtifactError, get_settings
+from backend.src.nlp.embedder import Embedder, get_embedder
+from backend.src.ranking.base import BaseJobRanker, build_results, to_score
+from backend.src.ranking.corpus import META_COLUMNS, apply_filters, job_document_text
 
-def get_default_path(filename):
-    candidates = [
-        os.path.join("models", filename),
-        os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", filename),
-        os.path.join(os.path.dirname(__file__), "..", "..", "models", filename),
-    ]
-    for c in candidates:
-        if os.path.exists(c):
-            return os.path.abspath(c)
-    return os.path.abspath(candidates[0])
-
-MODEL_NAME = "all-MiniLM-L6-v2"
-INDEX_PATH = get_default_path("faiss_index.bin")
-META_PATH = get_default_path("faiss_metadata.parquet")
 
 class FAISSDenseRetriever(BaseJobRanker):
-    def __init__(
-        self,
-        model_name: str = MODEL_NAME,
-        index_path: str = INDEX_PATH,
-        meta_path: str = META_PATH
-    ):
-        self.model_name = model_name
-        self.index_path = index_path
-        self.meta_path = meta_path
-        self._model = None
-        self.index = None
-        self.metadata: List[Dict[str, Any]] = []
-        self.dimension = 384  # MiniLM dimension
+    name = "faiss"
+
+    def __init__(self, embedder: Optional[Embedder] = None):
+        self.embedder = embedder or get_embedder()
+        self.index: Optional[faiss.Index] = None
+        self.meta: pd.DataFrame = pd.DataFrame(columns=META_COLUMNS)
         self.is_fitted = False
 
-        if os.path.exists(index_path) and os.path.exists(meta_path):
-            self.load()
-
-    @property
-    def model(self) -> SentenceTransformer:
-        if self._model is None:
-            self._model = SentenceTransformer(self.model_name)
-        return self._model
-
-    def fit(self, jobs_df: Any) -> None:
-        """Encodes all jobs and constructs FAISS IndexFlatIP (cosine similarity)."""
-        if isinstance(jobs_df, str):
-            jobs_df = pd.read_parquet(jobs_df)
-
-        print(f"Building FAISS Index for {len(jobs_df)} jobs using {self.model_name}...")
-        texts = []
-        meta_records = []
-        for row in jobs_df.to_dict(orient="records"):
-            t = f"{row.get('title', '')} - {row.get('role', '')}. " + " ".join(row.get('skills', [])) + " " + row.get('description', '')[:300]
-            texts.append(t)
-            meta_records.append({
-                "job_id": row["job_id"],
-                "title": row["title"],
-                "role": row.get("role", ""),
-                "company": row["company"],
-                "location": row["location"],
-                "skills": row.get("skills", []),
-                "description": row.get("description", "")
-            })
-
-        # Batch encode with normalization for cosine similarity via inner product
-        embeddings = self.model.encode(
-            texts,
-            batch_size=128,
-            show_progress_bar=True,
-            normalize_embeddings=True
-        )
-
-        embeddings = np.ascontiguousarray(embeddings, dtype=np.float32)
-        self.index = faiss.IndexFlatIP(self.dimension)
-        self.index.add(embeddings)
-        self.metadata = meta_records
+    # ------------------------------------------------------------------ fit
+    def fit(self, docs: pd.DataFrame) -> "FAISSDenseRetriever":
+        texts = [job_document_text(r) for r in docs.to_dict(orient="records")]
+        vecs = self.embedder.encode(texts, batch_size=128)
+        index = faiss.IndexFlatIP(vecs.shape[1])
+        index.add(vecs)
+        self.index = index
+        self.meta = docs[META_COLUMNS].reset_index(drop=True)
         self.is_fitted = True
+        return self
 
-        self.save()
-        print(f"FAISS index built with {self.index.ntotal} vectors.")
+    # -------------------------------------------------------------- scoring
+    def _check(self):
+        if not self.is_fitted or self.index is None:
+            raise RuntimeError("FAISS index is not loaded.")
 
-    def score_pair(self, resume_text: str, job_description: str) -> float:
-        """Computes semantic cosine similarity (0-100) between resume and job."""
-        vecs = self.model.encode([resume_text, job_description], normalize_embeddings=True)
-        sim = float(np.dot(vecs[0], vecs[1]))
-        score = float(np.clip(sim * 100.0, 0.0, 100.0))
-        return round(score, 2)
+    def score_pairs(self, resume_text: str, job_texts: Sequence[str]) -> np.ndarray:
+        q = self.embedder.encode_query(resume_text)
+        jobs = self.embedder.encode(list(job_texts))
+        return to_score(jobs @ q)
+
+    def search(self, resume_text: str, k: int, filters: Optional[Dict[str, Any]] = None):
+        """Returns (row indices, cosine sims). Filtered searches stay exact via an ID selector."""
+        self._check()
+        q = self.embedder.encode_query(resume_text).reshape(1, -1)
+        params = None
+        if filters:
+            allowed = np.flatnonzero(apply_filters(self.meta, filters).to_numpy()).astype(np.int64)
+            if len(allowed) == 0:
+                return np.array([], dtype=int), np.array([], dtype=np.float32)
+            params = faiss.SearchParameters(sel=faiss.IDSelectorBatch(allowed))
+            k = min(k, len(allowed))
+        k = min(k, self.index.ntotal)
+        sims, idx = self.index.search(q, k, params=params)
+        keep = idx[0] >= 0
+        return idx[0][keep], sims[0][keep]
 
     def rank_jobs(
-        self,
-        resume_text: str,
-        top_k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        self, resume_text: str, top_k: int = 10, filters: Optional[Dict[str, Any]] = None
     ) -> List[Dict[str, Any]]:
-        """Dense vector search returning top_k jobs."""
-        if self.index is None or not self.metadata:
-            raise RuntimeError("FAISS Index is not loaded or fitted.")
+        idx, sims = self.search(resume_text, top_k, filters)
+        return build_results(self.meta, idx, to_score(sims))
 
-        query_vec = self.model.encode([resume_text], normalize_embeddings=True)
-        query_vec = np.ascontiguousarray(query_vec, dtype=np.float32)
+    @property
+    def total_indexed(self) -> int:
+        return len(self.meta)
 
-        # Search top_k
-        k = min(top_k * 2 if filters else top_k, self.index.ntotal)
-        scores, indices = self.index.search(query_vec, k)
+    # ------------------------------------------------------------ persist
+    def save(self, index_path: Optional[Path] = None, meta_path: Optional[Path] = None) -> None:
+        s = get_settings()
+        index_path, meta_path = Path(index_path or s.faiss_index_path), Path(meta_path or s.faiss_meta_path)
+        index_path.parent.mkdir(parents=True, exist_ok=True)
+        faiss.write_index(self.index, str(index_path))
+        self.meta.to_parquet(meta_path, index=False)
 
-        scores = scores[0]
-        indices = indices[0]
-
-        results = []
-        for rank_idx, (idx, score_val) in enumerate(zip(indices, scores), start=1):
-            if idx < 0 or idx >= len(self.metadata):
-                continue
-            meta = self.metadata[idx]
-            
-            # Optional location filter
-            if filters and "location" in filters and filters["location"]:
-                loc_filter = filters["location"].lower()
-                if loc_filter not in meta["location"].lower():
-                    continue
-
-            calibrated_score = round(float(np.clip(score_val * 100.0, 0.0, 100.0)), 2)
-            results.append({
-                "rank": len(results) + 1,
-                "job_id": meta["job_id"],
-                "title": meta["title"],
-                "role": meta.get("role", ""),
-                "company": meta["company"],
-                "location": meta["location"],
-                "score": calibrated_score,
-                "skills": meta.get("skills", []),
-                "description": meta.get("description", "")
-            })
-            if len(results) >= top_k:
-                break
-
-        return results
-
-    def save(self) -> None:
-        """Saves FAISS index and metadata to disk."""
-        os.makedirs(os.path.dirname(self.index_path), exist_ok=True)
-        faiss.write_index(self.index, self.index_path)
-        pd.DataFrame(self.metadata).to_parquet(self.meta_path, index=False)
-
-    def load(self) -> None:
-        """Loads FAISS index and metadata from disk."""
-        self.index = faiss.read_index(self.index_path)
-        df = pd.read_parquet(self.meta_path)
-        self.metadata = df.to_dict(orient="records")
-        self.is_fitted = True
+    @classmethod
+    def load(cls, index_path: Optional[Path] = None, meta_path: Optional[Path] = None,
+             embedder: Optional[Embedder] = None) -> "FAISSDenseRetriever":
+        s = get_settings()
+        index_path, meta_path = Path(index_path or s.faiss_index_path), Path(meta_path or s.faiss_meta_path)
+        for p in (index_path, meta_path):
+            if not p.exists():
+                raise MissingArtifactError(p)
+        meta = pd.read_parquet(meta_path)
+        if "required_years" not in meta.columns:
+            raise MissingArtifactError(meta_path, reason="is in an outdated format")
+        r = cls(embedder=embedder)
+        # Memory-map the index so several worker processes share the same pages.
+        try:
+            r.index = faiss.read_index(str(index_path), faiss.IO_FLAG_MMAP | faiss.IO_FLAG_READ_ONLY)
+        except Exception:
+            r.index = faiss.read_index(str(index_path))
+        meta["skills"] = meta["skills"].apply(lambda v: list(v) if v is not None else [])
+        r.meta = meta
+        r.is_fitted = True
+        return r

@@ -1,44 +1,67 @@
 """
-FastAPI Request and Response Models using Pydantic v2.
+API request/response models (Pydantic v2).
 """
 
-from typing import List, Optional
+from typing import Dict, List, Literal, Optional
+
 from pydantic import BaseModel, Field
-try:
-    from src.schema import MatchResult, RankedJobItem, ParsedResume
-except ImportError:
-    from backend.src.schema import MatchResult, RankedJobItem, ParsedResume
+
+from backend.src.config import get_settings
+from backend.src.schema import RankedJobItem
+
+EngineName = Literal["tfidf", "faiss", "lgbm"]
+_MAX_TEXT = get_settings().max_text_chars
+
 
 class HealthResponse(BaseModel):
-    status: str = "ok"
-    model_loaded: bool
+    status: Literal["ok", "degraded", "loading"]
+    engines: List[str]
+    unavailable_engines: Dict[str, str] = Field(default_factory=dict)
+    default_engine: Optional[str] = None
     total_jobs_indexed: int
-    version: str = "1.0.0"
+    version: str
 
-class ParseRequest(BaseModel):
-    text: str = Field(..., description="Raw text of the resume")
+
+class EnginesResponse(BaseModel):
+    default: str
+    available: List[str]
+    unavailable: Dict[str, str]
+
 
 class MatchRequest(BaseModel):
-    resume_text: str = Field(..., description="Resume text")
-    job_description: str = Field(..., description="Target job description")
-    job_title: Optional[str] = "Target Job"
-    model: Optional[str] = Field(default="lgbm", description="Model engine: 'tfidf', 'faiss', or 'lgbm'")
+    resume_text: str = Field(..., min_length=1, max_length=_MAX_TEXT)
+    job_description: str = Field(..., min_length=1, max_length=_MAX_TEXT)
+    job_title: Optional[str] = Field("Target Job", max_length=200)
+    model: Optional[EngineName] = Field(None, description="Engine: tfidf, faiss or lgbm. Omit for the default.")
+
+
+class RankFilters(BaseModel):
+    location: Optional[str] = Field(None, max_length=100)
+    company: Optional[str] = Field(None, max_length=100)
+    title: Optional[str] = Field(None, max_length=100)
+
 
 class RankRequest(BaseModel):
-    resume_text: str = Field(..., description="Resume text to find top matching jobs for")
-    top_k: int = Field(default=10, ge=1, le=50, description="Number of ranked jobs to return")
-    model: Optional[str] = Field(default="lgbm", description="Model engine: 'tfidf', 'faiss', or 'lgbm'")
+    resume_text: str = Field(..., min_length=1, max_length=_MAX_TEXT)
+    top_k: int = Field(10, ge=1, le=50)
+    model: Optional[EngineName] = None
+    filters: Optional[RankFilters] = None
+
 
 class RankResponse(BaseModel):
+    engine: str
     total_indexed: int
     returned_count: int
     jobs: List[RankedJobItem]
 
+
 class FeedbackRequest(BaseModel):
-    job_id: str
-    resume_id: Optional[str] = "anonymous"
+    job_id: str = Field(..., max_length=100)
+    resume_id: Optional[str] = Field("anonymous", max_length=100)
+    engine: Optional[EngineName] = None
     thumbs_up: bool
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=1000)
+
 
 class FeedbackResponse(BaseModel):
     status: str = "recorded"

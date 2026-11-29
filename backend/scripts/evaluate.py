@@ -1,136 +1,187 @@
 """
-Comparative Benchmark Evaluation Pipeline.
-Evaluates all three architectures on the locked 100-pair benchmark (data/evaluation/test_pairs_100.json):
-1. TF-IDF Baseline Matcher
-2. FAISS Dense Semantic Retriever (Sentence-Transformers all-MiniLM-L6-v2)
-3. Two-Stage LightGBM Re-Ranker
-Computes NDCG@10, P@5, MRR, and Latency (p95).
+Benchmark evaluation for every available engine.
+
+1. Human-labelled re-ranking benchmark: data/raw/hf_fit_test.csv, grouped by
+   resume. Only resumes with at least 3 candidate jobs and at least 2 distinct
+   labels are kept, so ranking quality can actually differ between models.
+   Test jobs never appear in training. Metrics come with 95% bootstrap CIs.
+2. Legacy locked set: data/evaluation/test_pairs_100.json. Its labels were
+   generated from skill-overlap heuristics, which favours skill-based scoring,
+   so it is reported for continuity only. P@5 is not reported: every query has
+   4 of 5 relevant candidates, so P@5 is 0.8 for any ordering.
+3. Latency of rank_jobs (full retrieval + re-ranking) over the indexed corpus.
+
+Usage:  python -m backend.scripts.evaluate [--max-queries N]
 """
 
-import os
-import sys
-import time
+import argparse
 import json
+import time
+from pathlib import Path
+from typing import Dict, List
+
 import numpy as np
 import pandas as pd
-from tabulate import tabulate
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.ranking.tfidf_ranker import TFIDFJobRanker
-from src.ranking.faiss_retriever import FAISSDenseRetriever
-from src.ranking.lgbm_ranker import TwoStageLGBMRanker
+from backend.src.config import PROJECT_ROOT, get_settings
 
-def dcg_at_k(r: list, k: int = 10) -> float:
-    r = np.asarray(r, dtype=float)[:k]
-    if r.size:
-        return float(np.sum(r / np.log2(np.arange(2, r.size + 2))))
+LABEL_MAP = {"No Fit": 0, "Potential Fit": 1, "Good Fit": 2}
+
+
+# ----------------------------------------------------------------- metrics
+def dcg_at_k(rels, k: int) -> float:
+    r = np.asarray(rels, dtype=float)[:k]
+    return float(np.sum((2 ** r - 1) / np.log2(np.arange(2, r.size + 2)))) if r.size else 0.0
+
+
+def ndcg_at_k(rels, k: int = 10) -> float:
+    ideal = dcg_at_k(sorted(rels, reverse=True), k)
+    return dcg_at_k(rels, k) / ideal if ideal > 0 else 0.0
+
+
+def mrr(rels, threshold: int = 2) -> float:
+    for i, v in enumerate(rels, start=1):
+        if v >= threshold:
+            return 1.0 / i
     return 0.0
 
-def ndcg_at_k(r: list, k: int = 10) -> float:
-    dcg_max = dcg_at_k(sorted(r, reverse=True), k)
-    if not dcg_max:
-        return 0.0
-    return float(dcg_at_k(r, k) / dcg_max)
 
-def precision_at_k(r: list, k: int = 5, relevance_thresh: int = 1) -> float:
-    r = r[:k]
-    if not r:
-        return 0.0
-    hits = sum(1 for x in r if x >= relevance_thresh)
-    return float(hits / k)
+def ranked_labels(scores, labels) -> List[int]:
+    order = np.argsort(-np.asarray(scores, dtype=float), kind="stable")
+    return [int(labels[i]) for i in order]
 
-def mrr(r: list, relevance_thresh: int = 1) -> float:
-    for idx, val in enumerate(r, start=1):
-        if val >= relevance_thresh:
-            return 1.0 / idx
-    return 0.0
 
-def evaluate_models(
-    benchmark_json: str = "data/evaluation/test_pairs_100.json"
-):
-    print("=" * 70)
-    print("OFFICIAL BENCHMARK EVALUATION (LOCKED 100 TEST PAIRS)")
-    print("=" * 70)
+def bootstrap_ci(values, n: int = 2000, seed: int = 0):
+    v = np.asarray(values, dtype=float)
+    rng = np.random.default_rng(seed)
+    means = rng.choice(v, size=(n, len(v)), replace=True).mean(axis=1)
+    return float(v.mean()), float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
-    with open(benchmark_json, "r", encoding="utf-8") as f:
-        queries = json.load(f)
 
-    print(f"Loaded {len(queries)} evaluation query sessions ({sum(len(q['candidates']) for q in queries)} pairs).")
+# ------------------------------------------------------------- benchmarks
+def load_hf_queries(path: Path, max_queries: int = 0) -> List[Dict]:
+    df = pd.read_csv(path)
+    df["rel"] = df["label"].map(LABEL_MAP)
+    queries = []
+    for resume, g in df.dropna(subset=["rel"]).groupby("resume_text", sort=False):
+        if len(g) >= 3 and g["rel"].nunique() >= 2:
+            queries.append({"resume_text": resume, "jobs": g["job_description_text"].tolist(),
+                            "labels": g["rel"].astype(int).tolist()})
+    return queries[:max_queries] if max_queries else queries
 
-    print("\nLoading models...")
-    tfidf = TFIDFJobRanker.load()
-    faiss_retriever = FAISSDenseRetriever()
-    lgbm_ranker = TwoStageLGBMRanker(retriever=faiss_retriever, tfidf=tfidf)
 
-    models = {
-        "TF-IDF Baseline": tfidf,
-        "Dense Semantic (FAISS)": faiss_retriever,
-        "Two-Stage LightGBM Ranker": lgbm_ranker
-    }
+def load_legacy_queries(path: Path) -> List[Dict]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [{"resume_text": q["resume_text"],
+             "jobs": [f"{c['title']} {c['description']}" for c in q["candidates"]],
+             "labels": [c["relevance"] for c in q["candidates"]]} for q in data]
 
-    results_table = []
-    baseline_ndcg = None
 
-    for name, model in models.items():
-        ndcg_list = []
-        p5_list = []
-        mrr_list = []
-        latencies = []
-
-        for q in queries:
-            resume_text = q["resume_text"]
-            candidates = q["candidates"]
-
-            t0 = time.time()
-            scores = []
-            for cand in candidates:
-                job_desc = cand["title"] + " " + cand["description"]
-                score = model.score_pair(resume_text, job_desc)
-                scores.append(score)
-            
-            elapsed_ms = (time.time() - t0) * 1000
-            latencies.append(elapsed_ms)
-
-            # Sort true labels according to model scores
-            true_labels = [c["relevance"] for c in candidates]
-            ranked_labels = [rel for _, rel in sorted(zip(scores, true_labels), reverse=True)]
-
-            ndcg_list.append(ndcg_at_k(ranked_labels, k=5))
-            p5_list.append(precision_at_k(ranked_labels, k=5, relevance_thresh=1))
-            mrr_list.append(mrr(ranked_labels, relevance_thresh=2))  # MRR for top grade 2
-
-        avg_ndcg = float(np.mean(ndcg_list))
-        avg_p5 = float(np.mean(p5_list))
-        avg_mrr = float(np.mean(mrr_list))
-        p95_lat = float(np.percentile(latencies, 95))
-
-        if baseline_ndcg is None:
-            baseline_ndcg = avg_ndcg
-            gain_str = "Baseline Ref"
+def score_queries(engine, queries, rng=None) -> Dict[str, list]:
+    out = {"ndcg@5": [], "ndcg@10": [], "mrr": [], "ms": []}
+    for q in queries:
+        t0 = time.perf_counter()
+        if engine is None:  # random baseline
+            scores = rng.random(len(q["jobs"]))
         else:
-            pct_gain = ((avg_ndcg - baseline_ndcg) / baseline_ndcg) * 100.0
-            gain_str = f"+{pct_gain:.1f}% vs Baseline"
+            scores = engine.score_pairs(q["resume_text"], q["jobs"])
+        out["ms"].append((time.perf_counter() - t0) * 1000)
+        r = ranked_labels(scores, q["labels"])
+        out["ndcg@5"].append(ndcg_at_k(r, 5))
+        out["ndcg@10"].append(ndcg_at_k(r, 10))
+        out["mrr"].append(mrr(r, 2))
+    return out
 
-        results_table.append({
-            "Model Architecture": name,
-            "NDCG@5": f"{avg_ndcg:.4f}",
-            "NDCG Gain": gain_str,
-            "P@5": f"{avg_p5:.4f}",
-            "MRR (Grade 2)": f"{avg_mrr:.4f}",
-            "Latency p95 (ms)": f"{p95_lat:.1f} ms"
-        })
 
-    summary_df = pd.DataFrame(results_table)
-    table_str = tabulate(summary_df, headers="keys", tablefmt="github", showindex=False)
-    print("\n" + table_str)
+def rank_latency(engine, resumes: List[str], top_k: int = 10) -> Dict[str, float]:
+    engine.rank_jobs(resumes[0], top_k=top_k)  # warm-up
+    times = []
+    for text in resumes:
+        if hasattr(engine, "embedder"):
+            engine.embedder._cache.clear()
+        elif hasattr(engine, "retriever"):
+            engine.retriever.embedder._cache.clear()
+        t0 = time.perf_counter()
+        engine.rank_jobs(text, top_k=top_k)
+        times.append((time.perf_counter() - t0) * 1000)
+    return {"p50_ms": float(np.percentile(times, 50)), "p95_ms": float(np.percentile(times, 95))}
 
-    # Save to markdown report in docs
-    os.makedirs("docs", exist_ok=True)
-    with open("docs/benchmark_results.md", "w", encoding="utf-8") as f:
-        f.write("# Model Benchmark Evaluation Results\n\n")
-        f.write(table_str + "\n")
 
-    return summary_df
+def fmt(m, lo, hi):
+    return f"{m:.3f} [{lo:.3f}, {hi:.3f}]"
+
+
+def main(max_queries: int = 0, latency_samples: int = 30):
+    from backend.src.engines import load_engines
+
+    s = get_settings()
+    reg = load_engines()
+    from backend.src.nlp.embedder import get_embedder
+
+    get_embedder().cache_size = 20000
+    names = list(reg.engines)
+    print(f"Engines: {names}  (unavailable: {reg.errors or 'none'})")
+
+    results = {"engines": names, "corpus_distinct_jobs": reg.total_indexed, "benchmarks": {}}
+    rng = np.random.default_rng(7)
+    benches = {}
+    hf_path = s.data_dir / "raw" / "hf_fit_test.csv"
+    if hf_path.exists():
+        benches["hf_test"] = load_hf_queries(hf_path, max_queries)
+    else:
+        print(f"Skipping human-labelled benchmark: {hf_path} missing (run backend/scripts/download_materials.py)")
+    benches["legacy_locked_100"] = load_legacy_queries(s.data_dir / "evaluation" / "test_pairs_100.json")
+
+    for bname, queries in benches.items():
+        print(f"\n== {bname}: {len(queries)} queries, {sum(len(q['jobs']) for q in queries)} pairs")
+        rows = {}
+        for ename in ["random"] + names:
+            sc = score_queries(None if ename == "random" else reg.engines[ename], queries, rng)
+            rows[ename] = {k: bootstrap_ci(sc[k]) for k in ("ndcg@5", "ndcg@10", "mrr")}
+            rows[ename]["score_ms_p95"] = float(np.percentile(sc["ms"], 95))
+            print(f"  {ename:8s} NDCG@5 {fmt(*rows[ename]['ndcg@5'])}  MRR {fmt(*rows[ename]['mrr'])}")
+        results["benchmarks"][bname] = {"queries": len(queries), "results": rows}
+
+    resumes = pd.read_parquet(s.processed_dir / "resumes_clean.parquet")
+    sample = resumes[resumes["split"] == "test"]["raw_text"].head(latency_samples).tolist()
+    results["rank_latency"] = {}
+    for ename in names:
+        results["rank_latency"][ename] = rank_latency(reg.engines[ename], sample)
+        print(f"  rank_jobs {ename:6s} {results['rank_latency'][ename]}")
+
+    write_reports(results)
+    return results
+
+
+def write_reports(results: dict) -> None:
+    docs = PROJECT_ROOT / "docs"
+    docs.mkdir(exist_ok=True)
+    (docs / "benchmark_results.json").write_text(json.dumps(results, indent=2))
+    lines = ["# Benchmark results", "",
+             "Generated by `python -m backend.scripts.evaluate`. Values are means with 95% bootstrap CIs.",
+             f"Indexed corpus: {results['corpus_distinct_jobs']:,} distinct jobs.", ""]
+    titles = {
+        "hf_test": "Human-labelled re-ranking (HF resume-job-fit test split, held-out jobs)",
+        "legacy_locked_100": "Legacy locked 100 pairs (heuristic labels; for continuity only)",
+    }
+    for bname, b in results["benchmarks"].items():
+        lines += [f"## {titles.get(bname, bname)}", "", f"{b['queries']} queries.", "",
+                  "| Engine | NDCG@5 | NDCG@10 | MRR (Good Fit) | score p95 (ms) |", "|---|---|---|---|---|"]
+        for e, r in b["results"].items():
+            lines.append(f"| {e} | {fmt(*r['ndcg@5'])} | {fmt(*r['ndcg@10'])} | {fmt(*r['mrr'])} | "
+                         f"{r['score_ms_p95']:.1f} |")
+        lines.append("")
+    lines += ["## `rank_jobs` latency over the full corpus (cold query cache)", "",
+              "| Engine | p50 (ms) | p95 (ms) |", "|---|---|---|"]
+    for e, r in results["rank_latency"].items():
+        lines.append(f"| {e} | {r['p50_ms']:.1f} | {r['p95_ms']:.1f} |")
+    (docs / "benchmark_results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"\nWrote {docs / 'benchmark_results.md'}")
+
 
 if __name__ == "__main__":
-    evaluate_models()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--max-queries", type=int, default=0)
+    ap.add_argument("--latency-samples", type=int, default=30)
+    a = ap.parse_args()
+    main(a.max_queries, a.latency_samples)

@@ -3,7 +3,8 @@ Shared Data Schemas and Type Definitions for the Resume-to-Job Matcher system.
 Ensures consistency across data pipelines, models, and API endpoints.
 """
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------
@@ -69,3 +70,4 @@ class RankedJobItem(BaseModel):
     matched_skills: List[str] = Field(default_factory=list)
     missing_skills: List[str] = Field(default_factory=list)
     explanation: str
+    posting_count: int = Field(1, description="How many postings share this exact job text")

@@ -3,9 +3,10 @@ Builds a unified, standardized skills taxonomy from ESCO and O*NET datasets.
 Outputs data/processed/skills_taxonomy.json.
 """
 
-import os
 import json
+import os
 import re
+
 import pandas as pd
 
 TECH_ALIASES = {

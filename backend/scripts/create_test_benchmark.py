@@ -9,14 +9,12 @@ Adheres strictly to the proposal protocol:
 Total: 100 hand-calibrated evaluation pairs.
 """
 
-import os
-import sys
 import json
-import pandas as pd
-import numpy as np
+import os
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.nlp.skill_extractor import extract_skills_from_text
+import numpy as np
+import pandas as pd
+
 
 def create_benchmark(
     resumes_parquet: str = "data/processed/resumes_clean.parquet",

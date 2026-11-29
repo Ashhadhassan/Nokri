@@ -4,16 +4,16 @@ Uses ThreadPoolExecutor across all available CPU cores to parse, clean, and stan
 50,000 job descriptions into data/processed/jobs_cleaned.parquet in seconds.
 """
 
-import os
-import sys
 import csv
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+
 import pandas as pd
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.nlp.skill_extractor import extract_skills_from_text
+from backend.src.nlp.skill_extractor import extract_skills_from_text
+
 
 def clean_text(text: str) -> str:
     if not isinstance(text, str):
@@ -48,14 +48,10 @@ def process_single_job(row: dict) -> dict:
     if len(words) < 40:
         return None
 
-    # Fast skill extraction
-    skill_text = f"{raw_skills} {title} {role}"
-    extracted_skills = extract_skills_from_text(skill_text)
-    if raw_skills:
-        for token in re.split(r"[,;•\n]+", raw_skills):
-            t = token.strip()
-            if t and len(t) >= 2 and t not in extracted_skills and len(t) <= 40:
-                extracted_skills.append(t)
+    # Canonical taxonomy skills only. Raw comma-split tokens used to be appended
+    # here too, which produced fragments like "Social media platforms (e.g." that
+    # never match resume skills. Skills are re-normalised in ranking.corpus.
+    extracted_skills = extract_skills_from_text(f"{raw_skills}. {title}. {role}")
 
     loc_str = f"{location}, {country}".strip(", ")
 
@@ -90,7 +86,7 @@ def ingest_jobs_parallel(
     if max_workers is None:
         max_workers = os.cpu_count() or 8
 
-    print(f"Parallel Job Ingestion starting...")
+    print("Parallel Job Ingestion starting...")
     print(f"Source: {input_csv} | Target: {target_count} jobs | CPU Cores / Threads: {max_workers}")
 
     t0 = time.time()

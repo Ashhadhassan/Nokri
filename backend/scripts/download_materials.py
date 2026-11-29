@@ -1,7 +1,7 @@
 import os
-import urllib.request
-import urllib.parse
 import sys
+import urllib.parse
+import urllib.request
 
 DOWNLOAD_TARGETS = [
     {

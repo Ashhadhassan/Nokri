@@ -1,199 +1,193 @@
 """
-FastAPI REST API Service for Resume-to-Job Matcher.
-Exposes typed endpoints for parsing, matching, ranking, and user feedback.
-Supports multi-model selection: TF-IDF, FAISS Dense Retriever, Two-Stage LightGBM Ranker.
+FastAPI service for the Resume-to-Job Matcher.
+
+Run:  uvicorn backend.src.api.main:app --port 8000
 """
 
-import os
-import sys
-from typing import Optional, Dict, Any
+import hashlib
+import json
+import logging
+import threading
+import time
+import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-backend_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-workspace_root = os.path.abspath(os.path.join(backend_root, ".."))
-for p in [backend_root, workspace_root]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-try:
-    from src.schema import MatchResult, RankedJobItem, ParsedResume
-    from src.api.models import (
-        HealthResponse, ParseRequest, MatchRequest, RankRequest, RankResponse,
-        FeedbackRequest, FeedbackResponse
-    )
-    from src.ranking.tfidf_ranker import TFIDFJobRanker, MODEL_ARTIFACT_PATH
-    from src.ranking.faiss_retriever import FAISSDenseRetriever
-    from src.ranking.lgbm_ranker import TwoStageLGBMRanker
-    from src.parser.resume_parser import parse_resume_text, parse_resume_file
-    from src.nlp.skill_extractor import extract_skills_from_text
-    from src.matching.explainer import explain_match
-except ImportError:
-    from backend.src.schema import MatchResult, RankedJobItem, ParsedResume
-    from backend.src.api.models import (
-        HealthResponse, ParseRequest, MatchRequest, RankRequest, RankResponse,
-        FeedbackRequest, FeedbackResponse
-    )
-    from backend.src.ranking.tfidf_ranker import TFIDFJobRanker, MODEL_ARTIFACT_PATH
-    from backend.src.ranking.faiss_retriever import FAISSDenseRetriever
-    from backend.src.ranking.lgbm_ranker import TwoStageLGBMRanker
-    from backend.src.parser.resume_parser import parse_resume_text, parse_resume_file
-    from backend.src.nlp.skill_extractor import extract_skills_from_text
-    from backend.src.matching.explainer import explain_match
-
-# Model registry
-rankers: Dict[str, Any] = {}
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    print("Loading ranking models into memory...")
-    # 1. Load TF-IDF
-    tfidf = TFIDFJobRanker.load()
-    rankers["tfidf"] = tfidf
-    print(f"TF-IDF loaded ({len(tfidf.jobs_metadata)} jobs).")
-
-    # 2. Load FAISS Dense Retriever
-    faiss_retriever = FAISSDenseRetriever()
-    rankers["faiss"] = faiss_retriever
-    print(f"FAISS index loaded ({faiss_retriever.index.ntotal} vectors).")
-
-    # 3. Load Two-Stage LightGBM Ranker
-    lgbm_ranker = TwoStageLGBMRanker(retriever=faiss_retriever, tfidf=tfidf)
-    rankers["lgbm"] = lgbm_ranker
-    print("LightGBM Re-Ranker loaded.")
-
-    yield
-    print("Shutting down API service.")
-
-app = FastAPI(
-    title="Resume-to-Job Matcher API",
-    description="Production-grade Semantic Matcher, Job Retrieval, and Skill Gap Analysis Service",
-    version="1.0.0",
-    lifespan=lifespan
+from backend.src.api.models import (
+    EnginesResponse,
+    FeedbackRequest,
+    FeedbackResponse,
+    HealthResponse,
+    MatchRequest,
+    RankRequest,
+    RankResponse,
 )
+from backend.src.config import get_settings
+from backend.src.engines import EngineRegistry, load_engines
+from backend.src.matching.explainer import explain_match
+from backend.src.nlp.skill_extractor import extract_skills_from_text
+from backend.src.parser.resume_parser import UnsupportedDocumentError, parse_resume_bytes, parse_resume_text
+from backend.src.schema import MatchResult, ParsedResume, RankedJobItem
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+VERSION = "1.1.0"
+log = logging.getLogger("matcher.api")
+_feedback_lock = threading.Lock()
 
-def get_engine(model_name: Optional[str]):
-    key = (model_name or "lgbm").lower()
-    if key in rankers:
-        return rankers[key]
-    return rankers.get("lgbm") or rankers.get("tfidf")
 
-@app.get("/health", response_model=HealthResponse, tags=["Monitoring"])
-def health_check():
-    loaded = len(rankers) > 0
-    total = len(rankers["tfidf"].jobs_metadata) if "tfidf" in rankers else 0
-    return HealthResponse(
-        status="healthy",
-        model_loaded=loaded,
-        total_jobs_indexed=total
+def create_app(registry: Optional[EngineRegistry] = None) -> FastAPI:
+    settings = get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.registry = registry or load_engines()
+        log.info("Engines ready: %s (default=%s)", list(app.state.registry.engines), app.state.registry.default)
+        yield
+
+    app = FastAPI(
+        title="Resume-to-Job Matcher API",
+        description="Resume parsing, resume-job scoring, job ranking and skill-gap explanations.",
+        version=VERSION,
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
     )
 
-@app.post("/parse", response_model=ParsedResume, tags=["Parsing"])
-async def parse_resume(
-    file: Optional[UploadFile] = File(None),
-    text: Optional[str] = Form(None)
-):
-    """Parses an uploaded file (PDF/DOCX) or raw pasted text."""
-    if file is not None:
-        contents = await file.read()
-        if len(contents) > 2 * 1024 * 1024:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail="File size exceeds 2 MB limit."
-            )
-        temp_dir = "data/temp"
-        os.makedirs(temp_dir, exist_ok=True)
-        temp_path = os.path.join(temp_dir, file.filename)
-        with open(temp_path, "wb") as f:
-            f.write(contents)
+    max_body = settings.max_upload_bytes + 64 * 1024
+
+    @app.middleware("http")
+    async def guard_and_trace(request: Request, call_next):
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > max_body:
+            return JSONResponse(status_code=413, content={"detail": "Request body too large."})
+        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
+        t0 = time.perf_counter()
+        response = await call_next(request)
+        elapsed = (time.perf_counter() - t0) * 1000
+        response.headers["x-request-id"] = request_id
+        response.headers["x-process-time-ms"] = f"{elapsed:.1f}"
+        log.info(json.dumps({"rid": request_id, "method": request.method, "path": request.url.path,
+                             "status": response.status_code, "ms": round(elapsed, 1)}))
+        return response
+
+    def registry_of(request: Request) -> EngineRegistry:
+        reg = getattr(request.app.state, "registry", None)
+        if reg is None:
+            raise HTTPException(status_code=503, detail="Models are still loading.")
+        return reg
+
+    def engine_for(request: Request, name: Optional[str]):
         try:
-            parsed = parse_resume_file(temp_path)
-        finally:
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
-        return parsed
+            return registry_of(request).get(name)
+        except KeyError as e:
+            raise HTTPException(status_code=422, detail=str(e.args[0])) from e
 
-    if text:
-        return parse_resume_text(text)
+    # ---------------------------------------------------------- monitoring
+    @app.get("/health/live", tags=["Monitoring"])
+    def live():
+        return {"status": "ok"}
 
-    raise HTTPException(status_code=400, detail="Provide either a file or text payload.")
-
-@app.post("/match", response_model=MatchResult, tags=["Matching"])
-def match_pair(payload: MatchRequest):
-    """Calculates 0-100 match score and skill gap between a resume and single job."""
-    engine = get_engine(payload.model)
-    if engine is None:
-        raise HTTPException(status_code=503, detail="Ranking model not ready.")
-
-    score = engine.score_pair(payload.resume_text, payload.job_description)
-    resume_skills = extract_skills_from_text(payload.resume_text)
-    job_skills = extract_skills_from_text(payload.job_description)
-
-    return explain_match(
-        score=score,
-        resume_skills=resume_skills,
-        job_skills=job_skills,
-        job_title=payload.job_title
-    )
-
-@app.post("/rank", response_model=RankResponse, tags=["Ranking"])
-def rank_top_jobs(payload: RankRequest):
-    """Retrieves top-K jobs from the 50,000 indexed corpus for a given resume."""
-    engine = get_engine(payload.model)
-    if engine is None:
-        raise HTTPException(status_code=503, detail="Ranking model not ready.")
-
-    resume_skills = extract_skills_from_text(payload.resume_text)
-    ranked_raw = engine.rank_jobs(payload.resume_text, top_k=payload.top_k)
-
-    ranked_items = []
-    for r in ranked_raw:
-        job_skills = r.get("skills", [])
-        explanation_obj = explain_match(
-            score=r["score"],
-            resume_skills=resume_skills,
-            job_skills=job_skills,
-            job_title=r["title"],
-            company=r["company"]
+    @app.get("/health/ready", response_model=HealthResponse, tags=["Monitoring"])
+    @app.get("/health", response_model=HealthResponse, tags=["Monitoring"], include_in_schema=False)
+    def ready(request: Request):
+        reg = getattr(request.app.state, "registry", None)
+        if reg is None:
+            return JSONResponse(status_code=503, content=HealthResponse(
+                status="loading", engines=[], total_jobs_indexed=0, version=VERSION).model_dump())
+        return HealthResponse(
+            status="ok" if not reg.errors else "degraded",
+            engines=list(reg.engines),
+            unavailable_engines=reg.errors,
+            default_engine=reg.default,
+            total_jobs_indexed=reg.total_indexed,
+            version=VERSION,
         )
-        ranked_items.append(RankedJobItem(
-            rank=r["rank"],
-            job_id=r["job_id"],
-            title=r["title"],
-            company=r["company"],
-            location=r["location"],
-            score=r["score"],
-            matched_skills=explanation_obj.matched_skills,
-            missing_skills=explanation_obj.missing_skills,
-            explanation=explanation_obj.explanation
-        ))
 
-    total = len(rankers["tfidf"].jobs_metadata) if "tfidf" in rankers else 50000
-    return RankResponse(
-        total_indexed=total,
-        returned_count=len(ranked_items),
-        jobs=ranked_items
-    )
+    @app.get("/engines", response_model=EnginesResponse, tags=["Monitoring"])
+    def engines(request: Request):
+        reg = registry_of(request)
+        return EnginesResponse(default=reg.default, available=list(reg.engines), unavailable=reg.errors)
 
-@app.post("/feedback", response_model=FeedbackResponse, tags=["Feedback"])
-def record_feedback(payload: FeedbackRequest):
-    """Logs thumbs up/down feedback for model tracking."""
-    log_dir = "data/logs"
-    os.makedirs(log_dir, exist_ok=True)
-    log_file = os.path.join(log_dir, "feedback.jsonl")
-    with open(log_file, "a", encoding="utf-8") as f:
-        f.write(payload.model_dump_json() + "\n")
-    return FeedbackResponse(status="recorded")
+    # ------------------------------------------------------------- parsing
+    @app.post("/parse", response_model=ParsedResume, tags=["Parsing"])
+    async def parse_resume(file: Optional[UploadFile] = File(None), text: Optional[str] = Form(None)):
+        """Parse an uploaded PDF/DOCX/TXT or pasted text. Files are processed in memory only."""
+        if file is not None:
+            data = await file.read(settings.max_upload_bytes + 1)
+            if len(data) > settings.max_upload_bytes:
+                raise HTTPException(status_code=413,
+                                    detail=f"File exceeds {settings.max_upload_bytes // (1024 * 1024)} MB limit.")
+            if not data:
+                raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+            try:
+                return parse_resume_bytes(data, filename=file.filename or "upload")
+            except UnsupportedDocumentError as e:
+                raise HTTPException(status_code=415, detail=str(e)) from e
+            except Exception as e:  # corrupt PDFs/DOCX raise library-specific errors
+                log.warning("parse failed: %s", type(e).__name__)
+                raise HTTPException(status_code=422, detail="Could not read this document.") from e
+        if text:
+            if len(text) > settings.max_text_chars:
+                raise HTTPException(status_code=413, detail="Text too long.")
+            return parse_resume_text(text)
+        raise HTTPException(status_code=400, detail="Provide either a file or text.")
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("src.api.main:app", host="127.0.0.1", port=8000, reload=True)
+    # ------------------------------------------------------------ matching
+    @app.post("/match", response_model=MatchResult, tags=["Matching"])
+    def match_pair(payload: MatchRequest, request: Request):
+        """0-100 match score plus skill gap for one resume and one job description."""
+        engine = engine_for(request, payload.model)
+        score = engine.score_pair(payload.resume_text, payload.job_description)
+        return explain_match(
+            score=score,
+            resume_skills=extract_skills_from_text(payload.resume_text),
+            job_skills=extract_skills_from_text(payload.job_description),
+            job_title=payload.job_title,
+        )
+
+    @app.post("/rank", response_model=RankResponse, tags=["Ranking"])
+    def rank_top_jobs(payload: RankRequest, request: Request):
+        """Top-k jobs from the indexed corpus for a resume, with skill gaps."""
+        reg = registry_of(request)
+        engine = engine_for(request, payload.model)
+        filters = payload.filters.model_dump(exclude_none=True) if payload.filters else None
+        resume_skills = extract_skills_from_text(payload.resume_text)
+        items = []
+        for r in engine.rank_jobs(payload.resume_text, top_k=payload.top_k, filters=filters):
+            exp = explain_match(r["score"], resume_skills, r.get("skills", []), r["title"], r["company"])
+            items.append(RankedJobItem(
+                rank=r["rank"], job_id=r["job_id"], title=r["title"], company=r["company"],
+                location=r["location"], score=r["score"], matched_skills=exp.matched_skills,
+                missing_skills=exp.missing_skills, explanation=exp.explanation,
+                posting_count=r.get("posting_count", 1),
+            ))
+        return RankResponse(engine=engine.name, total_indexed=reg.total_indexed,
+                            returned_count=len(items), jobs=items)
+
+    # ------------------------------------------------------------ feedback
+    @app.post("/feedback", response_model=FeedbackResponse, tags=["Feedback"])
+    def record_feedback(payload: FeedbackRequest):
+        """Append thumbs up/down feedback. Resume IDs are stored hashed, never raw text."""
+        record = payload.model_dump()
+        record["resume_id"] = hashlib.sha256((payload.resume_id or "").encode()).hexdigest()[:16]
+        record["ts"] = datetime.now(timezone.utc).isoformat()
+        path = settings.feedback_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _feedback_lock, open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record) + "\n")
+        return FeedbackResponse(status="recorded")
+
+    return app
+
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+app = create_app()
