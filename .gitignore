@@ -6,9 +6,10 @@ data/raw/
 data/temp/
 data/logs/
 
-# Large Model Binary Artifacts
+# Built serving artifacts (python -m backend.scripts.build_artifacts)
 models/*.pkl
 models/*.bin
+models/faiss_metadata.parquet
 
 # Byte-compiled / optimized / Python
 __pycache__/
@@ -39,6 +40,7 @@ wheels/
 
 # Virtual Environments
 venv/
+.venv/
 env/
 ENV/
 .env
@@ -53,5 +55,6 @@ Thumbs.db
 
 # Pytest / Cache
 .pytest_cache/
+.ruff_cache/
 .coverage
 htmlcov/

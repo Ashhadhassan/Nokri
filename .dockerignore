@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+data/raw
+data/temp
+data/logs
+data/sample_resumes
+models/*.pkl
+models/*.bin
+models/faiss_metadata.parquet
+*.docx
+docs/*.md

@@ -1,25 +1,37 @@
-# Multi-stage CPU-optimized Dockerfile for Backend API
-FROM python:3.13-slim
+# API image. Build from the repo root:  docker build -f backend/Dockerfile -t matcher-api .
+FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/app/.cache/huggingface
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+# CPU-only torch keeps the image ~2 GB smaller than the default CUDA wheel.
+RUN pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install -r requirements.txt
 
-COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt && \
-    python -m spacy download en_core_web_sm
+# Bake the embedding model into the image so containers start without network access.
+RUN python -c "from sentence_transformers import SentenceTransformer as S; S('sentence-transformers/all-MiniLM-L6-v2')"
 
+COPY pyproject.toml ./
 COPY backend/ ./backend/
-COPY models/ ./models/
 COPY data/processed/ ./data/processed/
+COPY models/lgbm_ranker.txt models/lgbm_calibration.json ./models/
 
+# TF-IDF and FAISS artifacts are built from the committed corpus at image build time.
+RUN python -m backend.scripts.build_artifacts
+
+RUN useradd --create-home --uid 1000 app && mkdir -p /app/data/logs && chown -R app /app/data/logs
+USER app
+
+ENV HF_HUB_OFFLINE=1 \
+    WEB_CONCURRENCY=1
 EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=4)"
 
+# uvicorn reads WEB_CONCURRENCY for the worker count.
 CMD ["uvicorn", "backend.src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
