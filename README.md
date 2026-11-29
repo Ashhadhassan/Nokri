@@ -117,16 +117,39 @@ python -m backend.scripts.train_ranker
 
 ## API
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/health/live`, `/health/ready` | Liveness, and readiness with the list of loaded engines |
-| GET | `/engines` | Available engines and the default |
-| POST | `/parse` | Upload a PDF/DOCX/TXT (max 2 MB) or send `text` form data. Returns text, skills and experience years |
-| POST | `/match` | `{resume_text, job_description, job_title?, model?}`. Returns score, matched/missing skills and an explanation |
-| POST | `/rank` | `{resume_text, top_k (1–50), model?, filters?: {location, company, title}}`. Returns ranked jobs |
-| POST | `/feedback` | Thumbs up/down on a result (resume IDs are stored hashed) |
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/health/live`, `/health/ready` | public | Liveness, and readiness with loaded engines and the active `backends` (feedback store, rate limiter, cache, auth) |
+| GET | `/metrics` | public | Prometheus metrics (see below) |
+| GET | `/engines` | key | Available engines and the default |
+| POST | `/parse` | key | Upload a PDF/DOCX/TXT (max 2 MB) or send `text` form data. Returns text, skills and experience years |
+| POST | `/match` | key | `{resume_text, job_description, job_title?, model?}`. Returns score, matched/missing skills and an explanation |
+| POST | `/rank` | key | `{resume_text, top_k (1–50), model?, filters?: {location, company, title}}`. Returns ranked jobs. Repeats are served from cache (`X-Cache: hit`) |
+| POST | `/feedback` | key | Thumbs up/down on a result. Stored in SQL with a hashed resume ID, never resume text. Returns the row `id` |
 
 `model` is one of `tfidf`, `faiss` or `lgbm`. An engine that isn't loaded returns 422.
+
+**Auth.** When `MATCHER_API_KEYS` is set, every endpoint marked "key" needs an `X-API-Key` header and returns 401 without one. Health and metrics stay public so orchestrators and Prometheus can reach them; keep `/metrics` off the public internet at the proxy. With `MATCHER_API_KEYS` empty (the default) auth is off. The Streamlit UI sends its `API_KEY` env var as the header. `docker compose` sets one key, `dev-local-key` unless you override `MATCHER_API_KEY`:
+```bash
+curl -H "X-API-Key: dev-local-key" -H "content-type: application/json"      -d '{"resume_text":"Python developer","top_k":3}' localhost:8000/rank
+```
+
+**Rate limits.** Fixed window per API key (per client IP when auth is off): `MATCHER_RATE_LIMIT_REQUESTS` per `MATCHER_RATE_LIMIT_WINDOW_S`. Responses carry `X-RateLimit-Limit/Remaining/Reset`. Over the limit you get 429 with `Retry-After`. With Redis the count is shared by all replicas. A fixed window costs one atomic `INCR` per request; the price is that a client can burst up to 2x the limit across a window boundary.
+
+**Degradation.** Redis is optional and never fatal. If it is down, the cache acts as a miss and the limiter falls back to per-process counts. A small circuit breaker skips Redis for 5 s after an error, so an outage costs one 0.5 s timeout per 5 s rather than one per request. If the database is unreachable at start-up, the API exits (fail fast, so the orchestrator restarts it). A failed feedback write later returns 503.
+
+**Metrics** (one registry per process; run one worker per container and scale with replicas):
+
+| Metric | Labels |
+|---|---|
+| `matcher_http_requests_total` | `method`, `route` (template, e.g. `/rank`; unknown paths are `unmatched`), `status` |
+| `matcher_http_request_duration_seconds` | `method`, `route` |
+| `matcher_engine_duration_seconds` | `engine`, `operation` (`rank_jobs`, `score_pair`) |
+| `matcher_rank_cache_requests_total` | `result` (`hit`, `miss`). Hit rate: `rate(...{result="hit"}[5m]) / rate(...[5m])` |
+| `matcher_model_loaded` | `engine` (1 loaded, 0 unavailable) |
+| `matcher_rate_limited_total`, `matcher_auth_failures_total`, `matcher_feedback_recorded_total` | |
+
+Every response also carries `x-request-id` (your `X-Request-ID` is echoed back if you send one). The same id appears in the JSON access log and in the feedback row.
 
 ### Configuration
 All settings live in [`backend/src/config.py`](backend/src/config.py). Override them with environment variables, for example:
@@ -136,6 +159,24 @@ All settings live in [`backend/src/config.py`](backend/src/config.py). Override 
 - `MATCHER_CORS_ORIGINS='["https://app.example"]'`
 - `MATCHER_MAX_UPLOAD_BYTES`
 - `WEB_CONCURRENCY` (number of uvicorn workers)
+
+Production infrastructure. Every setting is optional, and with none of them set the API needs no servers:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `MATCHER_DATABASE_URL` | empty: SQLite at `data/logs/feedback.db` | SQLAlchemy URL for feedback, e.g. `postgresql+psycopg://user:pass@host:5432/matcher`. URL-encode special characters in the password |
+| `MATCHER_REDIS_URL` | empty: in-process limiter and cache | e.g. `redis://redis:6379/0`. Shares rate limits and the `/rank` cache across replicas |
+| `MATCHER_API_KEYS` | `[]`: auth off | JSON list, e.g. `'["key1","key2"]'`. Several keys allow rotation without downtime |
+| `MATCHER_RATE_LIMIT_REQUESTS` | `120` | Requests per window per key. `0` disables limiting |
+| `MATCHER_RATE_LIMIT_WINDOW_S` | `60` | Window length in seconds |
+| `MATCHER_RANK_CACHE_TTL_S` | `300` | `/rank` cache lifetime. `0` disables it |
+| `MATCHER_RANK_CACHE_MAX_ENTRIES` | `1024` | Size bound for the in-process cache (Redis uses TTL plus `maxmemory`) |
+| `MATCHER_METRICS_ENABLED` | `true` | Serve `/metrics` |
+| `API_KEY` (UI) | empty | Sent by the Streamlit client as `X-API-Key` |
+
+The `/rank` cache key is a SHA-256 over the resume text, the resolved engine, `top_k`, filters, the API version and the index size. Redis never sees resume text, and a redeploy with a new index does not serve stale results.
+
+**Schema.** The `feedback` table (`id, ts, job_id, resume_hash, engine, thumbs_up, notes, model_version, request_id`) is created at start-up with SQLAlchemy `create_all`. That is idempotent and safe on every replica. It is enough for one append-only table, and it adds no migration tool to run. Switch to Alembic when a column first has to change on a database that already holds data, because `create_all` never alters existing tables. Older `data/logs/feedback.jsonl` files are no longer written and are not imported.
 
 ---
 

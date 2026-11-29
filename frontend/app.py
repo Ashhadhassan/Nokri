@@ -5,6 +5,7 @@ A thin client: every operation goes through the FastAPI backend at API_URL, so
 models are loaded once (in the API) and this container needs no ML libraries.
 
 Run:  API_URL=http://localhost:8000 streamlit run frontend/app.py
+Set API_KEY when the API requires one (MATCHER_API_KEYS); it is sent as X-API-Key.
 """
 
 import html
@@ -18,6 +19,8 @@ import streamlit as st
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 TIMEOUT = float(os.environ.get("API_TIMEOUT", "30"))
+API_KEY = os.environ.get("API_KEY", "").strip()
+API_HEADERS = {"X-API-Key": API_KEY} if API_KEY else {}
 BENCHMARK_JSON = Path(__file__).resolve().parents[1] / "docs" / "benchmark_results.json"
 ENGINE_LABELS = {
     "tfidf": "TF-IDF (lexical)",
@@ -42,7 +45,7 @@ class ApiError(RuntimeError):
 
 def api(method: str, path: str, **kwargs):
     try:
-        r = requests.request(method, f"{API_URL}{path}", timeout=TIMEOUT, **kwargs)
+        r = requests.request(method, f"{API_URL}{path}", timeout=TIMEOUT, headers=API_HEADERS, **kwargs)
     except requests.RequestException as e:
         raise ApiError(f"Cannot reach the API at {API_URL}: {e}") from e
     if r.status_code >= 400:

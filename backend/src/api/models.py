@@ -20,6 +20,8 @@ class HealthResponse(BaseModel):
     default_engine: Optional[str] = None
     total_jobs_indexed: int
     version: str
+    backends: Dict[str, str] = Field(default_factory=dict,
+                                     description="Which implementation serves feedback, rate limits and cache.")
 
 
 class EnginesResponse(BaseModel):
@@ -65,3 +67,4 @@ class FeedbackRequest(BaseModel):
 
 class FeedbackResponse(BaseModel):
     status: str = "recorded"
+    id: Optional[int] = None
