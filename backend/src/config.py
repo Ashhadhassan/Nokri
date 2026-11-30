@@ -7,7 +7,7 @@ repository root, never against the current working directory.
 
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     def _abs(p: Path) -> Path:
         p = Path(p)
         return p if p.is_absolute() else PROJECT_ROOT / p
+
+    # --- Embedding backend (appended) ------------------------------------
+    embedding_backend: str = "torch"  # "torch" (sentence-transformers) or "onnx" (onnxruntime, no torch)
+    embedding_onnx_dir: Optional[Path] = None  # default: <models_dir>/onnx
+    embedding_onnx_quantized: bool = False  # use the dynamic-int8 graph instead of fp32
+    embedding_num_threads: int = 0  # intra-op threads for encoding; 0 = runtime default (all cores)
 
 
 @lru_cache
