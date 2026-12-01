@@ -8,6 +8,29 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Real Postgres and Redis for backend/tests/test_api_live_backends.py. Every other
+    # test uses SQLite and fakeredis, so `pytest` also passes on a laptop with neither.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: matcher
+          POSTGRES_PASSWORD: matcher
+          POSTGRES_DB: matcher_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U matcher -d matcher_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      MATCHER_TEST_DATABASE_URL: postgresql+psycopg://matcher:matcher@localhost:5432/matcher_test
+      MATCHER_TEST_REDIS_URL: redis://localhost:6379/15
+      MATCHER_TEST_REQUIRE_LIVE: "1"  # fail, don't skip, if the live-backend tests lose their servers
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,7 +41,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-minilm-v1
+          key: hf-minilm-bge-small-v2
       - name: Install
         run: |
           pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
@@ -26,7 +49,7 @@ jobs:
       - name: Lint
         run: ruff check backend frontend
       - name: Tests
-        run: pytest -q
+        run: pytest -q -rs
       - name: Build artifacts (smoke)
         run: python -m backend.scripts.build_artifacts
 
@@ -39,8 +62,45 @@ jobs:
         run: docker build -f backend/Dockerfile -t matcher-api .
       - name: Build UI image
         run: docker build -f frontend/Dockerfile -t matcher-ui .
-      - name: API starts and reports ready
+      - name: API starts with zero infrastructure (SQLite, in-process limits, no auth)
         run: |
           docker run -d --name api -p 8000:8000 matcher-api
-          for i in $(seq 1 40); do curl -fs localhost:8000/health/ready && exit 0; sleep 3; done
-          docker logs api; exit 1
+          for i in $(seq 1 40); do curl -fs localhost:8000/health/ready && break; sleep 3; done
+          curl -fs localhost:8000/health/ready > ready.json || { docker logs api; exit 1; }
+          cat ready.json
+          grep -q '"feedback":"sqlite"' ready.json
+          curl -fs -X POST localhost:8000/feedback -H 'content-type: application/json' \
+            -d '{"job_id":"smoke","thumbs_up":true}'
+          curl -fs localhost:8000/metrics | grep -q matcher_http_requests_total
+          docker rm -f api
+      - name: Compose stack (Postgres + Redis + API key) comes up healthy
+        env:
+          MATCHER_API_KEY: ci-compose-key
+          POSTGRES_PASSWORD: ci-compose-pw
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 300
+          curl -fs localhost:8000/health/ready > ready.json
+          cat ready.json
+          grep -q '"feedback":"postgresql"' ready.json
+          grep -q '"rate_limit":"redis"' ready.json
+          grep -q '"cache":"redis"' ready.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/engines)" = 401
+          H='X-API-Key: ci-compose-key'
+          BODY='{"resume_text":"Python developer with Docker and SQL","top_k":3}'
+          curl -fs -D h1.txt -o /dev/null -X POST localhost:8000/rank -H "$H" -H 'content-type: application/json' -d "$BODY"
+          curl -fs -D h2.txt -o /dev/null -X POST localhost:8000/rank -H "$H" -H 'content-type: application/json' -d "$BODY"
+          grep -qi '^x-cache: miss' h1.txt && grep -qi '^x-cache: hit' h2.txt
+          curl -fs -X POST localhost:8000/feedback -H "$H" -H 'content-type: application/json' \
+            -d '{"job_id":"compose-smoke","resume_id":"r1","thumbs_up":true}'
+          test "$(docker compose exec -T postgres psql -U matcher -d matcher -tAc \
+            "select count(*) from feedback where job_id='compose-smoke'")" = 1
+          docker compose exec -T redis redis-cli --scan --pattern 'matcher:*' | grep -q 'matcher:rank:'
+          curl -fs localhost:8000/metrics | grep -q 'matcher_rank_cache_requests_total{result="hit"} 1.0'
+          curl -fs localhost:8501/_stcore/health
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Compose down
+        if: always()
+        run: docker compose down -v

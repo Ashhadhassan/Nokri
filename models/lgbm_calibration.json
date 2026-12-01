@@ -1,1 +1,163 @@
-{"method": "platt", "a": 0.5804808073534643, "b": 0.23384811107323267}
+{
+  "method": "platt",
+  "a": 0.6746003732838415,
+  "b": 0.3204811541907344,
+  "training": {
+    "selected": "gbm tfidf+bge L3 m150 r300",
+    "selection_rule": "simplest config within 0.002 of the best CV NDCG@5 (0.7816)",
+    "rerank_encoder": "BAAI/bge-small-en-v1.5@256",
+    "features": [
+      "tfidf_sim",
+      "bge_sim"
+    ],
+    "params": {
+      "objective": "lambdarank",
+      "learning_rate": 0.03,
+      "bagging_fraction": 0.8,
+      "bagging_freq": 1,
+      "lambda_l2": 1.0,
+      "verbosity": -1,
+      "seed": 42,
+      "num_leaves": 3,
+      "min_data_in_leaf": 150,
+      "monotone_constraints": [
+        1,
+        1
+      ],
+      "num_boost_round": 300
+    },
+    "cv": {
+      "folds": 5,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "grouped_by": "job",
+      "metric": "ndcg@5",
+      "results": {
+        "baseline: tfidf_sim": {
+          "ndcg@5": 0.7655,
+          "seed_std": 0.0061
+        },
+        "baseline: semantic_sim (MiniLM)": {
+          "ndcg@5": 0.7542,
+          "seed_std": 0.0142
+        },
+        "baseline: bge_sim": {
+          "ndcg@5": 0.7723,
+          "seed_std": 0.0122
+        },
+        "baseline: logistic tfidf+bge": {
+          "ndcg@5": 0.7812,
+          "seed_std": 0.0081
+        },
+        "legacy: 8 features, 15 leaves, 300 rounds": {
+          "ndcg@5": 0.75,
+          "seed_std": 0.0055
+        },
+        "gbm tfidf+bge L3 m50 r100": {
+          "ndcg@5": 0.7773,
+          "seed_std": 0.0084
+        },
+        "gbm tfidf+bge L3 m50 r300": {
+          "ndcg@5": 0.7806,
+          "seed_std": 0.0079
+        },
+        "gbm tfidf+bge L3 m150 r100": {
+          "ndcg@5": 0.7776,
+          "seed_std": 0.0074
+        },
+        "gbm tfidf+bge L3 m150 r300": {
+          "ndcg@5": 0.7809,
+          "seed_std": 0.0088
+        },
+        "gbm tfidf+bge L7 m50 r100": {
+          "ndcg@5": 0.7788,
+          "seed_std": 0.0088
+        },
+        "gbm tfidf+bge L7 m50 r300": {
+          "ndcg@5": 0.7807,
+          "seed_std": 0.0087
+        },
+        "gbm tfidf+bge L7 m150 r100": {
+          "ndcg@5": 0.7794,
+          "seed_std": 0.0089
+        },
+        "gbm tfidf+bge L7 m150 r300": {
+          "ndcg@5": 0.7804,
+          "seed_std": 0.0083
+        },
+        "gbm tfidf+minilm+bge L3 m50 r100": {
+          "ndcg@5": 0.7757,
+          "seed_std": 0.0088
+        },
+        "gbm tfidf+minilm+bge L3 m50 r300": {
+          "ndcg@5": 0.7766,
+          "seed_std": 0.0088
+        },
+        "gbm tfidf+minilm+bge L3 m150 r100": {
+          "ndcg@5": 0.7754,
+          "seed_std": 0.0093
+        },
+        "gbm tfidf+minilm+bge L3 m150 r300": {
+          "ndcg@5": 0.7792,
+          "seed_std": 0.0088
+        },
+        "gbm tfidf+minilm+bge L7 m50 r100": {
+          "ndcg@5": 0.7795,
+          "seed_std": 0.0098
+        },
+        "gbm tfidf+minilm+bge L7 m50 r300": {
+          "ndcg@5": 0.7792,
+          "seed_std": 0.009
+        },
+        "gbm tfidf+minilm+bge L7 m150 r100": {
+          "ndcg@5": 0.7786,
+          "seed_std": 0.0094
+        },
+        "gbm tfidf+minilm+bge L7 m150 r300": {
+          "ndcg@5": 0.7787,
+          "seed_std": 0.0067
+        },
+        "gbm tfidf+bge+coverage L3 m50 r100": {
+          "ndcg@5": 0.778,
+          "seed_std": 0.0071
+        },
+        "gbm tfidf+bge+coverage L3 m50 r300": {
+          "ndcg@5": 0.7808,
+          "seed_std": 0.0079
+        },
+        "gbm tfidf+bge+coverage L3 m150 r100": {
+          "ndcg@5": 0.7772,
+          "seed_std": 0.0076
+        },
+        "gbm tfidf+bge+coverage L3 m150 r300": {
+          "ndcg@5": 0.7803,
+          "seed_std": 0.0091
+        },
+        "gbm tfidf+bge+coverage L7 m50 r100": {
+          "ndcg@5": 0.7785,
+          "seed_std": 0.0097
+        },
+        "gbm tfidf+bge+coverage L7 m50 r300": {
+          "ndcg@5": 0.7799,
+          "seed_std": 0.007
+        },
+        "gbm tfidf+bge+coverage L7 m150 r100": {
+          "ndcg@5": 0.7795,
+          "seed_std": 0.0096
+        },
+        "gbm tfidf+bge+coverage L7 m150 r300": {
+          "ndcg@5": 0.7816,
+          "seed_std": 0.0084
+        }
+      }
+    },
+    "feature_importance_gain": {
+      "tfidf_sim": 1495.2202407345176,
+      "bge_sim": 3625.5631549060345
+    },
+    "seconds": 323.0
+  }
+}
