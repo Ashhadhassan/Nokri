@@ -8,7 +8,7 @@ There are three interchangeable engines:
 |---|---|
 | `tfidf` | TF-IDF (1–2 grams) cosine similarity. **Default**: best on the human-labelled benchmark. |
 | `faiss` | `all-MiniLM-L6-v2` sentence embeddings + FAISS inner-product search. |
-| `lgbm` | Hybrid retrieval (TF-IDF ∪ FAISS candidates) followed by a LightGBM LambdaRank re-ranker on 8 pairwise features, with Platt-calibrated scores. |
+| `lgbm` | Hybrid retrieval (TF-IDF ∪ `bge-small` candidates) followed by a LightGBM LambdaRank re-ranker on TF-IDF and `bge-small-en-v1.5` similarity, chosen by job-grouped cross-validation, with Platt-calibrated scores. |
 
 The system runs on 1 CPU and needs less than 1 GB of RAM.
 
@@ -21,9 +21,9 @@ Full results, with 95% bootstrap confidence intervals, are in [`docs/benchmark_r
 | Engine | NDCG@5 (human labels) | MRR (Good Fit) | `rank_jobs` p50 / p95 |
 |---|---|---|---|
 | random ordering (floor) | 0.662 [0.630–0.692] | 0.466 [0.421–0.513] | n/a |
-| **tfidf** (default) | 0.721 [0.693–0.750] | 0.540 [0.490–0.588] | 4 / 6 ms |
-| faiss | 0.698 [0.666–0.728] | 0.510 [0.463–0.559] | 71 / 86 ms |
-| lgbm | 0.688 [0.654–0.722] | 0.480 [0.431–0.525] | 93 / 108 ms |
+| **tfidf** (default) | 0.721 [0.693–0.750] | 0.540 [0.490–0.588] | 3 / 4 ms |
+| faiss | 0.698 [0.666–0.728] | 0.510 [0.463–0.559] | 73 / 92 ms |
+| lgbm | 0.696 [0.663–0.729] | 0.478 [0.434–0.522] | 163 / 196 ms |
 
 222 resume queries from the human-labelled test split. Latency is `rank_jobs` end to end on a CPU-only developer laptop, over the 337-job index, with a cold query cache.
 
