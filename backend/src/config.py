@@ -7,7 +7,7 @@ repository root, never against the current working directory.
 
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -85,6 +85,13 @@ class Settings(BaseSettings):
     rank_cache_ttl_s: int = 300  # 0 disables the /rank response cache
     rank_cache_max_entries: int = 1024  # in-process cache only
     metrics_enabled: bool = True
+
+    # --- Embedding backend (appended) ------------------------------------
+    embedding_backend: str = "torch"  # "torch" (sentence-transformers) or "onnx" (onnxruntime, no torch)
+    embedding_onnx_dir: Optional[Path] = None  # default: <models_dir>/onnx
+    embedding_onnx_quantized: bool = False  # use the dynamic-int8 graph instead of fp32
+    embedding_num_threads: int = 0  # intra-op threads for encoding; 0 = runtime default (all cores)
+
 
 @lru_cache
 def get_settings() -> Settings:

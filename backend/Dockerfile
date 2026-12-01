@@ -24,6 +24,10 @@ COPY models/lgbm_ranker.txt models/lgbm_calibration.json ./models/
 # TF-IDF and FAISS artifacts are built from the committed corpus at image build time.
 RUN python -m backend.scripts.build_artifacts
 
+# ONNX export of the embedder (fp32 + int8) so MATCHER_EMBEDDING_BACKEND=onnx works at runtime.
+# `onnx` is only needed to quantise, so it is installed and removed in the same layer.
+RUN pip install onnx==1.23.2 && python -m backend.scripts.export_onnx && pip uninstall -y onnx
+
 RUN useradd --create-home --uid 1000 app && mkdir -p /app/data/logs && chown -R app /app/data/logs
 USER app
 
