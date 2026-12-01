@@ -76,6 +76,15 @@ class Settings(BaseSettings):
         p = Path(p)
         return p if p.is_absolute() else PROJECT_ROOT / p
 
+    # --- Production infrastructure (all optional: empty = zero-infra local mode)
+    database_url: str = ""  # SQLAlchemy URL for feedback; empty = SQLite in data/logs/feedback.db
+    redis_url: str = ""  # shared rate limits + /rank cache; empty = in-process fallbacks
+    api_keys: List[str] = Field(default_factory=list)  # JSON list; empty = auth disabled
+    rate_limit_requests: int = 120  # per identity per window; 0 disables
+    rate_limit_window_s: int = 60
+    rank_cache_ttl_s: int = 300  # 0 disables the /rank response cache
+    rank_cache_max_entries: int = 1024  # in-process cache only
+    metrics_enabled: bool = True
 
 @lru_cache
 def get_settings() -> Settings:
