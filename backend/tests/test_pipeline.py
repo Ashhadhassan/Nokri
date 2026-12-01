@@ -1,6 +1,9 @@
 """Unit tests for extraction, parsing, explanations, features and the lexical ranker."""
 
+import io
 import math
+import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,8 +11,10 @@ import pytest
 from backend.src.matching.explainer import explain_match
 from backend.src.nlp.skill_extractor import extract_skills_from_text
 from backend.src.parser.resume_parser import (
+    ScannedDocumentError,
     UnsupportedDocumentError,
     clean_extracted_text,
+    decode_text_bytes,
     estimate_experience_years,
     parse_resume_bytes,
     parse_resume_file,
@@ -73,6 +78,80 @@ def test_parse_sample_pdf():
     assert pdfs, "sample resumes missing"
     parsed = parse_resume_file(pdfs[0])
     assert len(parsed.raw_text) > 50 and parsed.skills
+
+
+# Mojibake signatures that used to survive parsing of the LiveCareer samples.
+_MOJIBAKE_RE = re.compile(r"[ÃÂâ][\u0080-ɏ -⃿]|ï1⁄4|ï¼|Â(?=\s)|�")
+
+
+@pytest.mark.parametrize("broken,fixed", [
+    ("Worked the sautÃ© and fry stations", "Worked the sauté and fry stations"),
+    ("skills â€¢ Proficient in Excel", "skills • Proficient in Excel"),
+    ("Company Name â€“ City , State", "Company Name – City , State"),
+    ("Company Name ï¼​ City , State", "Company Name : City , State"),
+    ("Achieved results.Â Â Â Managed staff", "Achieved results. Managed staff"),
+    ("Motion PracticeÂ\nStrong Negotiation", "Motion Practice Strong Negotiation"),
+])
+def test_clean_text_repairs_mojibake(broken, fixed):
+    assert clean_extracted_text(broken) == fixed
+
+
+def test_clean_text_leaves_correct_unicode_alone():
+    text = "José Müller — naïve café, Zürich; 東京; ÂNGELO"
+    assert clean_extracted_text(text) == text
+
+
+def test_txt_upload_falls_back_to_cp1252():
+    assert decode_text_bytes("café résumé".encode("cp1252")) == "café résumé"
+    assert decode_text_bytes("﻿café".encode("utf-8")) == "café"
+
+
+def test_all_sample_pdfs_parse_without_mojibake():
+    pdfs = sorted(Path("data/sample_resumes").glob("*.pdf"))
+    assert len(pdfs) >= 30
+    for pdf in pdfs:
+        text = parse_resume_file(pdf).raw_text
+        assert len(text) > 500, pdf.name
+        assert not _MOJIBAKE_RE.search(text), (pdf.name, _MOJIBAKE_RE.findall(text)[:5])
+
+
+def _image_only_pdf() -> bytes:
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (850, 1100), "white")
+    ImageDraw.Draw(img).text((50, 50), "Jane Doe - Python developer", fill="black")
+    buf = io.BytesIO()
+    img.save(buf, "PDF")
+    return buf.getvalue()
+
+
+def _blank_pdf() -> bytes:
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>"]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (i, body)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    return bytes(out)
+
+
+def test_scanned_pdf_rejected_with_helpful_message():
+    with pytest.raises(ScannedDocumentError, match="scanned images.*OCR"):
+        parse_resume_bytes(_image_only_pdf(), filename="scan.pdf")
+
+
+def test_pdf_without_text_layer_rejected():
+    with pytest.raises(ScannedDocumentError, match="no selectable text"):
+        parse_resume_bytes(_blank_pdf(), filename="blank.pdf")
+
+
+def test_scanned_error_is_an_unsupported_document_error():
+    # The API maps UnsupportedDocumentError to an error response carrying this message.
+    assert issubclass(ScannedDocumentError, UnsupportedDocumentError)
 
 
 def test_legacy_doc_rejected():
