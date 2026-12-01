@@ -80,3 +80,81 @@ def test_lgbm_rejects_mismatched_corpora(dense, tfidf, small_corpus):
     other = TFIDFJobRanker().fit(pd.concat([small_corpus.iloc[1:], small_corpus.iloc[:1]]))
     with pytest.raises(ValueError):
         TwoStageLGBMRanker.load(dense, other)
+
+
+def test_lgbm_uses_known_features(lgbm):
+    from backend.src.ranking.features import FEATURE_NAMES
+
+    assert lgbm.model_features and set(lgbm.model_features) <= set(FEATURE_NAMES)
+
+
+def test_load_booster_tolerates_crlf(tmp_path):
+    """A Windows checkout with core.autocrlf=true rewrites the model file with CRLF."""
+    import lightgbm as lgb
+
+    from backend.src.ranking.lgbm_ranker import load_booster
+
+    rng = np.random.default_rng(0)
+    X, y = rng.random((60, 2)), rng.integers(0, 3, 60)
+    b = lgb.train({"objective": "lambdarank", "verbosity": -1, "min_data_in_leaf": 5},
+                  lgb.Dataset(X, y, group=[6] * 10), num_boost_round=3)
+    path = tmp_path / "m.txt"
+    path.write_bytes(b.model_to_string().replace("\n", "\r\n").encode())
+    assert np.allclose(load_booster(path).predict(X), b.predict(X))
+
+
+class _FakeEncoder:
+    model_name = "fake-encoder"
+    dimension = 3
+
+    def __init__(self):
+        self.encoded = 0
+
+    def _vec(self, t):
+        v = np.array([len(t), t.count("a") + 1, 1.0], np.float32)
+        return v / np.linalg.norm(v)
+
+    def encode(self, texts, batch_size=16):
+        self.encoded += len(texts)
+        return np.vstack([self._vec(t) for t in texts])
+
+    def encode_many_cached(self, texts):
+        return self.encode(texts)
+
+
+def test_job_vector_store_persists_by_text(tmp_path):
+    from backend.src.ranking.rerank_encoder import JobVectorStore
+
+    enc = _FakeEncoder()
+    store = JobVectorStore(enc, tmp_path / "v.npz")
+    store.add(["job a", "job bb", "job a"])
+    assert enc.encoded == 2
+
+    enc2 = _FakeEncoder()
+    reloaded = JobVectorStore(enc2, tmp_path / "v.npz")
+    got = reloaded.get(["job bb", "unseen job", "job a"])
+    assert enc2.encoded == 1  # only the unseen text is encoded
+    assert np.allclose(got[0], store.get(["job bb"])[0]) and got.shape == (3, 3)
+    assert "unseen job" not in reloaded  # ad-hoc texts are not stored
+
+    other = _FakeEncoder()
+    other.model_name = "another-model"
+    assert "job a" not in JobVectorStore(other, tmp_path / "v.npz")  # vectors of another model are ignored
+
+
+def test_job_clustered_ci_brackets_a_consistent_win():
+    from backend.scripts.evaluate import job_clustered_diff_ci
+
+    rng = np.random.default_rng(0)
+    jobs = [f"job {i}" for i in range(30)]
+    queries, good, bad = [], [], []
+    for _ in range(40):
+        js = list(rng.choice(jobs, 6, replace=False))
+        labels = [0, 0, 1, 1, 2, 2]
+        queries.append({"jobs": js, "labels": labels})
+        good.append(np.array(labels, float))   # perfect ordering
+        bad.append(-np.array(labels, float))   # reversed ordering
+    lo, hi = job_clustered_diff_ci(queries, good, bad, n=50)
+    assert 0 < lo <= hi
+    lo, hi = job_clustered_diff_ci(queries, good, good, n=20)
+    assert lo == hi == 0
