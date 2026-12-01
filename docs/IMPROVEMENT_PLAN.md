@@ -237,3 +237,28 @@ M1 and M2 are the highest-value, lowest-effort steps and should land before anyt
 - **M5:** export the encoder to ONNX/int8, add a Redis cache, and set load-test SLOs.
 - **M6, M7:** the infrastructure phases (Postgres, artifact store, metrics and auth, vector DB, incremental ingestion). These need hosting decisions first.
 - The Docker images haven't been built locally (Docker isn't installed on the dev machine); the new CI job builds and smoke-tests them.
+
+## Status: 2026-12-01 (v1.2)
+
+M3, M5 and M6 are merged.
+
+- **M3, ranker quality:**
+  - The re-ranker now uses TF-IDF and `bge-small` similarity, chosen by 5-fold cross-validation grouped by job.
+  - It still doesn't beat TF-IDF on the held-out test set (0.696 vs 0.721). With only 71 test jobs, the benchmark can't detect a difference this small; that would need roughly 1,500 labelled jobs.
+- **M3, data quality:**
+  - A filter drops generic and wrong-meaning skills, raising extraction precision from 0.66 to 0.91 on 52 labelled sentences.
+  - Garbled characters in PDFs are repaired (`ftfy`).
+  - Scanned PDFs are rejected with a 422 and a clear message.
+- **M5:**
+  - An ONNX embedding backend (`MATCHER_EMBEDDING_BACKEND=onnx`), with an optional int8 version.
+  - Locust load tests, and proposed latency targets in `docs/performance.md`.
+- **M6:**
+  - Feedback is stored in SQL (SQLite by default, Postgres in compose).
+  - Optional Redis for rate limiting and the `/rank` cache.
+  - API-key auth and Prometheus `/metrics`.
+  - CI runs the tests against Postgres and Redis and brings up the full compose stack.
+
+**Remaining**
+- **M7, scale-out:** vector DB, incremental ingestion, autoscaling and a retraining loop. These depend on hosting decisions.
+- **Labelled data:** collect more labelled jobs; the ranker can't improve measurably without them.
+- **Default embedding backend:** decide whether to switch to ONNX int8 after measuring on dedicated hardware.

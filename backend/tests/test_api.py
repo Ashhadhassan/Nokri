@@ -124,3 +124,10 @@ def test_feedback_hashes_resume_id(client, tmp_path):
 def test_cors_not_wildcard(client):
     r = client.options("/match", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
     assert r.headers.get("access-control-allow-origin") != "*"
+
+
+def test_parse_scanned_pdf_is_422_with_guidance(client):
+    from backend.tests.test_pipeline import _blank_pdf
+
+    r = client.post("/parse", files={"file": ("scan.pdf", _blank_pdf())})
+    assert r.status_code == 422 and "no selectable text" in r.json()["detail"]

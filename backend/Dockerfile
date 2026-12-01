@@ -14,7 +14,7 @@ COPY backend/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 
 # Bake the embedding model into the image so containers start without network access.
-RUN python -c "from sentence_transformers import SentenceTransformer as S; S('sentence-transformers/all-MiniLM-L6-v2')"
+RUN python -c "from sentence_transformers import SentenceTransformer as S; S('sentence-transformers/all-MiniLM-L6-v2'); S('BAAI/bge-small-en-v1.5')"
 
 COPY pyproject.toml ./
 COPY backend/ ./backend/

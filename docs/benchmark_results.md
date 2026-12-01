@@ -10,9 +10,9 @@ Indexed corpus: 337 distinct jobs.
 | Engine | NDCG@5 | NDCG@5 minus tfidf (paired) | same, jobs resampled | NDCG@10 | MRR (Good Fit) | score p95 (ms) |
 |---|---|---|---|---|---|---|
 | random | 0.662 [0.630, 0.692] | - | - | 0.729 [0.704, 0.753] | 0.466 [0.421, 0.513] | 0.0 |
-| tfidf | 0.721 [0.693, 0.750] | - | - | 0.774 [0.751, 0.797] | 0.540 [0.490, 0.588] | 14.9 |
-| faiss | 0.698 [0.666, 0.728] | -0.024 [-0.053, 0.005] | [-0.075, 0.024] | 0.758 [0.733, 0.781] | 0.510 [0.463, 0.559] | 1258.3 |
-| lgbm | 0.696 [0.663, 0.729] | -0.025 [-0.051, 0.000] | [-0.080, 0.014] | 0.754 [0.728, 0.778] | 0.478 [0.434, 0.522] | 563.6 |
+| tfidf | 0.721 [0.693, 0.750] | - | - | 0.774 [0.751, 0.797] | 0.540 [0.490, 0.588] | 12.6 |
+| faiss | 0.698 [0.666, 0.728] | -0.024 [-0.053, 0.005] | [-0.075, 0.024] | 0.758 [0.733, 0.781] | 0.510 [0.463, 0.559] | 1177.6 |
+| lgbm | 0.696 [0.663, 0.729] | -0.025 [-0.051, 0.000] | [-0.080, 0.014] | 0.754 [0.728, 0.778] | 0.478 [0.434, 0.522] | 464.8 |
 
 ## Legacy locked 100 pairs (heuristic labels; for continuity only)
 
@@ -21,55 +21,55 @@ Indexed corpus: 337 distinct jobs.
 | Engine | NDCG@5 | NDCG@5 minus tfidf (paired) | same, jobs resampled | NDCG@10 | MRR (Good Fit) | score p95 (ms) |
 |---|---|---|---|---|---|---|
 | random | 0.876 [0.828, 0.919] | - | - | 0.876 [0.828, 0.919] | 0.850 [0.725, 0.967] | 0.0 |
-| tfidf | 0.853 [0.801, 0.900] | - | - | 0.853 [0.801, 0.900] | 0.729 [0.604, 0.850] | 5.6 |
-| faiss | 0.778 [0.733, 0.828] | -0.075 [-0.132, -0.018] | [-0.155, 0.005] | 0.778 [0.733, 0.828] | 0.508 [0.404, 0.621] | 246.3 |
-| lgbm | 0.955 [0.920, 0.985] | 0.102 [0.056, 0.155] | [0.019, 0.305] | 0.955 [0.920, 0.985] | 0.875 [0.775, 0.975] | 340.1 |
+| tfidf | 0.853 [0.801, 0.900] | - | - | 0.853 [0.801, 0.900] | 0.729 [0.604, 0.850] | 2.5 |
+| faiss | 0.778 [0.733, 0.828] | -0.075 [-0.132, -0.018] | [-0.155, 0.005] | 0.778 [0.733, 0.828] | 0.508 [0.404, 0.621] | 187.0 |
+| lgbm | 0.955 [0.920, 0.985] | 0.102 [0.056, 0.155] | [0.019, 0.305] | 0.955 [0.920, 0.985] | 0.875 [0.775, 0.975] | 334.1 |
 
 ## `rank_jobs` latency over the full corpus (cold query cache)
 
 | Engine | p50 (ms) | p95 (ms) |
 |---|---|---|
-| tfidf | 3.8 | 5.2 |
-| faiss | 87.1 | 104.5 |
-| lgbm | 180.4 | 207.0 |
+| tfidf | 2.8 | 4.5 |
+| faiss | 73.5 | 92.4 |
+| lgbm | 162.9 | 196.0 |
 
 ## `lgbm` model selection (HF train split only)
 
 5-fold CV grouped by job, 3 seeds, NDCG@5 with the benchmark's query filter. The test split is not used for selection.
 
-Selected: **gbm tfidf+bge L3 m150 r300**, features `tfidf_sim, bge_sim`, re-rank encoder `BAAI/bge-small-en-v1.5@256`. Rule: simplest config within 0.002 of the best CV NDCG@5 (0.7814).
+Selected: **gbm tfidf+bge L3 m150 r300**, features `tfidf_sim, bge_sim`, re-rank encoder `BAAI/bge-small-en-v1.5@256`. Rule: simplest config within 0.002 of the best CV NDCG@5 (0.7816).
 
 | Candidate | CV NDCG@5 | std over seeds |
 |---|---|---|
-| gbm tfidf+bge+coverage L3 m150 r300 | 0.7814 | 0.0080 |
-| gbm tfidf+bge+coverage L3 m50 r300 | 0.7813 | 0.0091 |
+| gbm tfidf+bge+coverage L7 m150 r300 | 0.7816 | 0.0084 |
 | baseline: logistic tfidf+bge | 0.7812 | 0.0081 |
-| gbm tfidf+bge+coverage L7 m150 r300 | 0.7811 | 0.0086 |
 | gbm tfidf+bge L3 m150 r300 | 0.7809 | 0.0088 |
+| gbm tfidf+bge+coverage L3 m50 r300 | 0.7808 | 0.0079 |
 | gbm tfidf+bge L7 m50 r300 | 0.7807 | 0.0087 |
-| gbm tfidf+bge+coverage L7 m50 r300 | 0.7807 | 0.0086 |
 | gbm tfidf+bge L3 m50 r300 | 0.7806 | 0.0079 |
 | gbm tfidf+bge L7 m150 r300 | 0.7804 | 0.0083 |
-| gbm tfidf+bge+coverage L7 m50 r100 | 0.7802 | 0.0094 |
-| gbm tfidf+bge+coverage L3 m150 r100 | 0.7796 | 0.0100 |
+| gbm tfidf+bge+coverage L3 m150 r300 | 0.7803 | 0.0091 |
+| gbm tfidf+bge+coverage L7 m50 r300 | 0.7799 | 0.0070 |
 | gbm tfidf+minilm+bge L7 m50 r100 | 0.7795 | 0.0098 |
+| gbm tfidf+bge+coverage L7 m150 r100 | 0.7795 | 0.0096 |
 | gbm tfidf+bge L7 m150 r100 | 0.7794 | 0.0089 |
-| gbm tfidf+bge+coverage L7 m150 r100 | 0.7793 | 0.0084 |
 | gbm tfidf+minilm+bge L3 m150 r300 | 0.7792 | 0.0088 |
 | gbm tfidf+minilm+bge L7 m50 r300 | 0.7792 | 0.0090 |
 | gbm tfidf+bge L7 m50 r100 | 0.7788 | 0.0088 |
 | gbm tfidf+minilm+bge L7 m150 r300 | 0.7787 | 0.0067 |
-| gbm tfidf+bge+coverage L3 m50 r100 | 0.7787 | 0.0103 |
 | gbm tfidf+minilm+bge L7 m150 r100 | 0.7786 | 0.0094 |
+| gbm tfidf+bge+coverage L7 m50 r100 | 0.7785 | 0.0097 |
+| gbm tfidf+bge+coverage L3 m50 r100 | 0.7780 | 0.0071 |
 | gbm tfidf+bge L3 m150 r100 | 0.7776 | 0.0074 |
 | gbm tfidf+bge L3 m50 r100 | 0.7773 | 0.0084 |
+| gbm tfidf+bge+coverage L3 m150 r100 | 0.7772 | 0.0076 |
 | gbm tfidf+minilm+bge L3 m50 r300 | 0.7766 | 0.0088 |
 | gbm tfidf+minilm+bge L3 m50 r100 | 0.7757 | 0.0088 |
 | gbm tfidf+minilm+bge L3 m150 r100 | 0.7754 | 0.0093 |
 | baseline: bge_sim | 0.7723 | 0.0122 |
 | baseline: tfidf_sim | 0.7655 | 0.0061 |
 | baseline: semantic_sim (MiniLM) | 0.7542 | 0.0142 |
-| legacy: 8 features, 15 leaves, 300 rounds | 0.7535 | 0.0049 |
+| legacy: 8 features, 15 leaves, 300 rounds | 0.7500 | 0.0055 |
 
 ## Reading the comparisons
 

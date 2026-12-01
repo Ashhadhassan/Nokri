@@ -4,7 +4,7 @@
   "b": 0.3204811541907344,
   "training": {
     "selected": "gbm tfidf+bge L3 m150 r300",
-    "selection_rule": "simplest config within 0.002 of the best CV NDCG@5 (0.7814)",
+    "selection_rule": "simplest config within 0.002 of the best CV NDCG@5 (0.7816)",
     "rerank_encoder": "BAAI/bge-small-en-v1.5@256",
     "features": [
       "tfidf_sim",
@@ -53,8 +53,8 @@
           "seed_std": 0.0081
         },
         "legacy: 8 features, 15 leaves, 300 rounds": {
-          "ndcg@5": 0.7535,
-          "seed_std": 0.0049
+          "ndcg@5": 0.75,
+          "seed_std": 0.0055
         },
         "gbm tfidf+bge L3 m50 r100": {
           "ndcg@5": 0.7773,
@@ -121,36 +121,36 @@
           "seed_std": 0.0067
         },
         "gbm tfidf+bge+coverage L3 m50 r100": {
-          "ndcg@5": 0.7787,
-          "seed_std": 0.0103
+          "ndcg@5": 0.778,
+          "seed_std": 0.0071
         },
         "gbm tfidf+bge+coverage L3 m50 r300": {
-          "ndcg@5": 0.7813,
-          "seed_std": 0.0091
+          "ndcg@5": 0.7808,
+          "seed_std": 0.0079
         },
         "gbm tfidf+bge+coverage L3 m150 r100": {
-          "ndcg@5": 0.7796,
-          "seed_std": 0.01
+          "ndcg@5": 0.7772,
+          "seed_std": 0.0076
         },
         "gbm tfidf+bge+coverage L3 m150 r300": {
-          "ndcg@5": 0.7814,
-          "seed_std": 0.008
+          "ndcg@5": 0.7803,
+          "seed_std": 0.0091
         },
         "gbm tfidf+bge+coverage L7 m50 r100": {
-          "ndcg@5": 0.7802,
-          "seed_std": 0.0094
+          "ndcg@5": 0.7785,
+          "seed_std": 0.0097
         },
         "gbm tfidf+bge+coverage L7 m50 r300": {
-          "ndcg@5": 0.7807,
-          "seed_std": 0.0086
+          "ndcg@5": 0.7799,
+          "seed_std": 0.007
         },
         "gbm tfidf+bge+coverage L7 m150 r100": {
-          "ndcg@5": 0.7793,
-          "seed_std": 0.0084
+          "ndcg@5": 0.7795,
+          "seed_std": 0.0096
         },
         "gbm tfidf+bge+coverage L7 m150 r300": {
-          "ndcg@5": 0.7811,
-          "seed_std": 0.0086
+          "ndcg@5": 0.7816,
+          "seed_std": 0.0084
         }
       }
     },
@@ -158,6 +158,6 @@
       "tfidf_sim": 1495.2202407345176,
       "bge_sim": 3625.5631549060345
     },
-    "seconds": 398.0
+    "seconds": 323.0
   }
 }

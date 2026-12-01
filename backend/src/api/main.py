@@ -50,7 +50,12 @@ from backend.src.engines import EngineRegistry, load_engines
 from backend.src.matching.explainer import explain_match
 from backend.src.nlp.skill_extractor import extract_skills_from_text
 from backend.src.observability.metrics import Metrics
-from backend.src.parser.resume_parser import UnsupportedDocumentError, parse_resume_bytes, parse_resume_text
+from backend.src.parser.resume_parser import (
+    ScannedDocumentError,
+    UnsupportedDocumentError,
+    parse_resume_bytes,
+    parse_resume_text,
+)
 from backend.src.schema import MatchResult, ParsedResume, RankedJobItem
 from backend.src.storage.feedback import FeedbackRecord, FeedbackStore, build_feedback_store, hash_resume_id
 from backend.src.storage.redis_client import RedisBreaker, make_redis
@@ -221,6 +226,8 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
                 raise HTTPException(status_code=400, detail="Uploaded file is empty.")
             try:
                 return parse_resume_bytes(data, filename=file.filename or "upload")
+            except ScannedDocumentError as e:  # a PDF, but with no text layer: the content is the problem
+                raise HTTPException(status_code=422, detail=str(e)) from e
             except UnsupportedDocumentError as e:
                 raise HTTPException(status_code=415, detail=str(e)) from e
             except Exception as e:  # corrupt PDFs/DOCX raise library-specific errors
