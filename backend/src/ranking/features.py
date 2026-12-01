@@ -5,6 +5,10 @@ Training (backend/scripts/train_ranker.py) and serving (lgbm_ranker.py) both
 call ``build_features`` so the model sees identically computed inputs.
 Features that cannot be computed for a pair are NaN; LightGBM handles missing
 values natively, which is better than inventing a default.
+
+``FEATURE_NAMES`` is the full vocabulary. A trained model uses the subset stored
+in its own file (``booster.feature_name()``), so features can be added here
+without invalidating older models.
 """
 
 import re
@@ -21,6 +25,7 @@ FEATURE_NAMES: List[str] = [
     "resume_skill_count",
     "job_skill_count",
     "experience_gap_years",
+    "bge_sim",
 ]
 
 _REQ_YEARS_RE = re.compile(
@@ -52,11 +57,18 @@ def build_features(
     job_skills: Sequence[Sequence[str]],
     resume_years: Optional[float],
     job_required_years: Sequence[Optional[float]],
+    bge_sims: Optional[Sequence[float]] = None,
 ) -> np.ndarray:
-    """Feature matrix (n_jobs, len(FEATURE_NAMES)) for one resume against n jobs."""
+    """Feature matrix (n_jobs, len(FEATURE_NAMES)) for one resume against n jobs.
+
+    ``bge_sims`` (re-rank encoder cosine, see ``ranking.rerank_encoder``) is NaN
+    when not supplied.
+    """
+    n = len(tfidf_sims)
+    bge = np.full(n, np.nan) if bge_sims is None else np.asarray(bge_sims, dtype=np.float64)
     rows = []
-    for sem, lex, js, req in zip(semantic_sims, tfidf_sims, job_skills, job_required_years):
+    for sem, lex, js, req, b in zip(semantic_sims, tfidf_sims, job_skills, job_required_years, bge):
         coverage, matched, missing, n_r, n_j = skill_stats(resume_skills, js)
         gap = (resume_years - req) if (resume_years is not None and req is not None) else np.nan
-        rows.append([sem, lex, coverage, matched, missing, n_r, n_j, gap])
+        rows.append([sem, lex, coverage, matched, missing, n_r, n_j, gap, b])
     return np.asarray(rows, dtype=np.float32).reshape(-1, len(FEATURE_NAMES))
