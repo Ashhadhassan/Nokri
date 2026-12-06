@@ -3,3 +3,5 @@ models/*.txt -text
 models/*.json -text
 *.sh text eol=lf
 *.ps1 text eol=crlf
+*.pdf binary
+*.docx binary
