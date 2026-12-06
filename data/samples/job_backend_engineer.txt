@@ -1,0 +1,17 @@
+Backend Software Engineer (Python)
+Acme Example Corp (fictional) - Remote
+
+We are looking for a backend engineer to build and operate the APIs behind our
+scheduling platform.
+
+What you will do
+- Design and build REST APIs in Python (FastAPI or Django).
+- Model data in PostgreSQL and use Redis for caching and queues.
+- Ship services in Docker containers to Kubernetes on Amazon Web Services.
+- Write unit tests and keep the CI/CD pipeline healthy.
+
+What we are looking for
+- 4+ years of experience with Python backend development.
+- Strong SQL and PostgreSQL skills.
+- Experience with Docker, Kubernetes and AWS.
+- Nice to have: Terraform, Kafka, GraphQL, Go.

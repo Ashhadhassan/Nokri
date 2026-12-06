@@ -1,0 +1,24 @@
+Priya Vandermeer
+Data Analyst
+Harbor Town | (555) 013-7790 | priya.vandermeer@example.com
+
+SUMMARY
+Data analyst with 4 years of experience turning sales and operations data into
+dashboards and recommendations for business stakeholders.
+
+SKILLS
+SQL, Microsoft Excel, Data Analysis, Tableau, Power BI, Python, Pandas, Statistics, A/B Testing,
+Data Visualization, Data Cleaning, Reporting, Google Analytics, Stakeholder Management
+
+EXPERIENCE
+Data Analyst, Meadowlark Retail Group (fictional), 2022 - present
+- Built Tableau dashboards tracking weekly revenue across 120 stores.
+- Wrote SQL models that replaced 30 manual Excel reports.
+- Ran A/B tests on promotions; one change lifted basket size by 4%.
+
+Junior Analyst, Copperleaf Insurance (fictional), 2020 - 2022
+- Cleaned claims data in Python and Pandas for the pricing team.
+- Produced monthly Power BI reports for regional managers.
+
+EDUCATION
+B.A. Economics, Riverside State College (fictional), 2020

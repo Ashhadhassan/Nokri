@@ -80,6 +80,29 @@ docs/               Benchmarks, audit report, improvement plan
 
 ## Quickstart
 
+### One command (no Docker)
+Needs Python 3.12. The first run creates `.venv`, installs CPU-only dependencies, builds the indexes and downloads the two embedding models (about 5 minutes). Later runs start in about 20 seconds.
+```powershell
+.un.ps1            # Windows: API + UI, opens http://localhost:8501
+```
+```bash
+./run.sh              # Linux / macOS / Git Bash
+```
+| Flag (`run.ps1` / `run.sh`) | Effect |
+|---|---|
+| `-Smoke` / `--smoke` | Set up, start the API, run the end-to-end smoke test on every engine, stop. Non-zero exit on failure |
+| `-Setup` / `--setup` | Install and build only |
+| `-ApiOnly` / `--api-only` | Start only the API |
+| `-NoBrowser` / `--no-browser` | Don't open the browser |
+| `-Port` / `--port`, `-UiPort` / `--ui-port` | Change ports (default 8000 / 8501) |
+
+If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .un.ps1`. Optional settings go in a `.env` file; copy [`.env.example`](.env.example). On Windows, keep the repo path under ~90 characters or enable long paths, because some torch files exceed `MAX_PATH`.
+
+To try it quickly, paste or upload one of the fictional resumes in [`data/samples/`](data/samples/). Check any running deployment with:
+```bash
+python -m backend.scripts.smoke_test --base-url http://localhost:8000 --all-engines [--api-key KEY]
+```
+
 ### Docker
 ```bash
 docker compose up --build
@@ -89,13 +112,13 @@ docker compose up --build
 
 The API image builds the TF-IDF/FAISS artifacts and bakes in the embedding model at build time, so containers start offline.
 
-### Local
+### Local (manual steps)
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-dev.txt
-python -m backend.scripts.build_artifacts      # ~1 min; downloads MiniLM on first run
+python -m backend.scripts.build_artifacts      # ~1 min; downloads MiniLM on first run (bge-small downloads on first API start)
 uvicorn backend.src.api.main:app --port 8000
 streamlit run frontend/app.py                   # in a second terminal
 ```

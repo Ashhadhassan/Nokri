@@ -69,6 +69,7 @@ jobs:
           curl -fs localhost:8000/health/ready > ready.json || { docker logs api; exit 1; }
           cat ready.json
           grep -q '"feedback":"sqlite"' ready.json
+          docker exec api python -m backend.scripts.smoke_test --base-url http://localhost:8000 --all-engines
           curl -fs -X POST localhost:8000/feedback -H 'content-type: application/json' \
             -d '{"job_id":"smoke","thumbs_up":true}'
           curl -fs localhost:8000/metrics | grep -q matcher_http_requests_total

@@ -30,7 +30,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.src.api.cache import build_rank_cache, rank_cache_key
@@ -178,6 +178,10 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
             raise HTTPException(status_code=422, detail=str(e.args[0])) from e
 
     # ---------------------------------------------------------- monitoring (public)
+    @app.get("/", include_in_schema=False)
+    def root():
+        return RedirectResponse("/docs")
+
     @app.get("/health/live", tags=["Monitoring"])
     def live():
         return {"status": "ok"}

@@ -1,3 +1,5 @@
 # Model files must keep LF line endings: LightGBM fails to parse CRLF on Windows checkouts.
 models/*.txt -text
 models/*.json -text
+*.sh text eol=lf
+*.ps1 text eol=crlf

@@ -14,3 +14,4 @@ models/*.bin
 models/faiss_metadata.parquet
 *.docx
 docs/*.md
+!data/samples/*.docx

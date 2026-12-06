@@ -1,0 +1,16 @@
+Data Analyst, Commercial Insights
+Example Outdoor Supplies (fictional) - Harbor Town
+
+Join a small analytics team that helps merchandising and marketing make decisions.
+
+Responsibilities
+- Write SQL to answer questions about sales, pricing and inventory.
+- Build and maintain Tableau or Power BI dashboards.
+- Design and analyse A/B tests for promotions.
+- Present findings to non-technical stakeholders.
+
+Requirements
+- 2+ years of experience as a data analyst.
+- Advanced SQL and Microsoft Excel; strong data analysis skills; Python with Pandas is a plus.
+- Solid statistics and data visualization skills.
+- Nice to have: dbt, Snowflake, Looker.

@@ -19,6 +19,7 @@ RUN python -c "from sentence_transformers import SentenceTransformer as S; S('se
 COPY pyproject.toml ./
 COPY backend/ ./backend/
 COPY data/processed/ ./data/processed/
+COPY data/samples/ ./data/samples/
 COPY models/lgbm_ranker.txt models/lgbm_calibration.json ./models/
 
 # TF-IDF and FAISS artifacts are built from the committed corpus at image build time.
