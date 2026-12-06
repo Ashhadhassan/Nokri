@@ -28,6 +28,11 @@ def test_health(client):
     assert "x-request-id" in live.headers
 
 
+def test_root_redirects_to_docs(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/docs"
+
+
 def test_engines(client):
     assert client.get("/engines").json() == {"default": "tfidf", "available": ["tfidf"],
                                               "unavailable": {"faiss": "not built"}}

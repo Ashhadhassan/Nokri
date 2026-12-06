@@ -1,0 +1,65 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1516 >>
+stream
+BT
+/F1 10 Tf
+13 TL
+56 790 Td
+(Jordan Okafor-Reyes) Tj T*
+(Senior Backend Engineer) Tj T*
+(Lakeview City | \(555\) 010-4821 | jordan.reyes@example.com) Tj T*
+() Tj T*
+(SUMMARY) Tj T*
+(Backend engineer with 7 years of experience designing and running REST APIs and) Tj T*
+(data-heavy services in Python. Comfortable owning a service end to end, from) Tj T*
+(schema design to deployment and on-call.) Tj T*
+() Tj T*
+(SKILLS) Tj T*
+(Python, Django, FastAPI, Flask, REST APIs, PostgreSQL, Redis, SQL, Docker,) Tj T*
+(Kubernetes, Amazon Web Services, Terraform, Git, Linux, CI/CD, Microservices,) Tj T*
+(Celery, RabbitMQ, Unit Testing, Agile) Tj T*
+() Tj T*
+(EXPERIENCE) Tj T*
+(Senior Backend Engineer, Brightwater Logistics \(fictional\), 2021 - present) Tj T*
+(- Designed a FastAPI order-tracking service handling 2,000 requests per second.) Tj T*
+(- Moved 14 services from virtual machines to Docker and Kubernetes on AWS.) Tj T*
+(- Cut PostgreSQL query latency by 60% with indexing and query rewrites.) Tj T*
+(- Introduced Terraform modules and a CI/CD pipeline used by four teams.) Tj T*
+() Tj T*
+(Backend Engineer, Pinecrest Health Software \(fictional\), 2017 - 2021) Tj T*
+(- Built Django REST APIs for appointment scheduling used by 300 clinics.) Tj T*
+(- Added Redis caching and Celery background jobs for report generation.) Tj T*
+(- Mentored three junior engineers and led code reviews.) Tj T*
+() Tj T*
+(EDUCATION) Tj T*
+(B.Sc. Computer Science, Northfield Institute of Technology \(fictional\), 2017) Tj T*
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000344 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1912
+%EOF
