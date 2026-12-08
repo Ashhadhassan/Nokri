@@ -2,7 +2,8 @@
 Response cache for ``/rank``.
 
 The key is a SHA-256 over (resume text, resolved engine, top_k, filters, API
-version, index size), so raw resume text is never used as, or stored in, a
+version, index size, and the profile overrides ``skills_override`` /
+``experience_years``, which change skill gaps and fit bands), so raw resume text is never used as, or stored in, a
 key. Cached values are the serialised ``RankResponse`` (job data and skill
 lists only).
 
@@ -16,17 +17,23 @@ import logging
 import threading
 import time
 from collections import OrderedDict
-from typing import Any, Mapping, Optional, Tuple
+from typing import Any, Mapping, Optional, Sequence, Tuple
 
 from backend.src.storage.redis_client import RedisBreaker, redis_errors
 
 log = logging.getLogger(__name__)
 
 
+RESPONSE_SCHEMA = 2  # bump when the cached response shape changes (2: v2 fit info)
+
+
 def rank_cache_key(resume_text: str, engine: str, top_k: int, filters: Optional[Mapping[str, Any]],
-                   version: str, total_indexed: int) -> str:
+                   version: str, total_indexed: int, skills_override: Optional[Sequence[str]] = None,
+                   experience_years: Optional[float] = None) -> str:
+    skills = sorted(skills_override) if skills_override is not None else None
     payload = json.dumps({"r": resume_text, "e": engine, "k": top_k, "f": filters or {},
-                          "v": version, "n": total_indexed}, sort_keys=True, ensure_ascii=False)
+                          "v": version, "n": total_indexed, "s": skills, "y": experience_years,
+                          "schema": RESPONSE_SCHEMA}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

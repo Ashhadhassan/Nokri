@@ -44,12 +44,11 @@ from backend.src.api.models import (
     RankResponse,
 )
 from backend.src.api.ratelimit import build_rate_limiter
+from backend.src.api.scoring import build_profile, match_with_fit, rank_with_fit, split_filters
 from backend.src.api.security import ApiKeyAuth, api_key_header
 from backend.src.api.v2 import router as v2_router
 from backend.src.config import get_settings
 from backend.src.engines import EngineRegistry, load_engines
-from backend.src.matching.explainer import explain_match
-from backend.src.nlp.skill_extractor import extract_skills_from_text
 from backend.src.observability.metrics import Metrics
 from backend.src.parser.resume_parser import (
     ScannedDocumentError,
@@ -57,7 +56,7 @@ from backend.src.parser.resume_parser import (
     parse_resume_bytes,
     parse_resume_text,
 )
-from backend.src.schema import MatchResult, ParsedResume, RankedJobItem
+from backend.src.schema import MatchResult, ParsedResume
 from backend.src.storage.feedback import FeedbackRecord, FeedbackStore, build_feedback_store, hash_resume_id
 from backend.src.storage.redis_client import RedisBreaker, make_redis
 
@@ -73,6 +72,7 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
     settings = get_settings()
     metrics = Metrics()
     auth = ApiKeyAuth(settings.api_keys)
+    admin_auth = ApiKeyAuth(settings.admin_api_keys)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -110,6 +110,9 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
         lifespan=lifespan,
     )
     app.state.metrics = metrics
+    app.state.started_at = time.time()
+    app.state.auth = auth
+    app.state.admin_auth = admin_auth
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -148,7 +151,7 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
     def guard(request: Request, response: Response, api_key: Optional[str] = Security(api_key_header)):
         """API-key check, then per-identity rate limit. Runs on every non-health endpoint."""
         if auth.enabled:
-            key_id = auth.identify(api_key)
+            key_id = auth.identify(api_key) or admin_auth.identify(api_key)  # admin keys are API keys too
             if key_id is None:
                 metrics.auth_failures.inc()
                 raise HTTPException(status_code=401, detail="Missing or invalid API key.",
@@ -247,20 +250,17 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
     # ------------------------------------------------------------ matching
     @api.post("/match", response_model=MatchResult, tags=["Matching"])
     def match_pair(payload: MatchRequest, request: Request):
-        """0-100 match score plus skill gap for one resume and one job description."""
+        """0-100 match score, skill gap and calibrated fit for one resume and one job description.
+        ``skills_override`` / ``experience_years`` replace what is parsed from the resume."""
+        reg = registry_of(request)
         engine = engine_for(request, payload.model)
+        profile = build_profile(payload.resume_text, payload.skills_override, payload.experience_years)
         with metrics.time_engine(engine.name, "score_pair"):
-            score = engine.score_pair(payload.resume_text, payload.job_description)
-        return explain_match(
-            score=score,
-            resume_skills=extract_skills_from_text(payload.resume_text),
-            job_skills=extract_skills_from_text(payload.job_description),
-            job_title=payload.job_title,
-        )
+            return match_with_fit(reg, engine, profile, payload.job_description, payload.job_title)
 
     @api.post("/rank", response_model=RankResponse, tags=["Ranking"])
     def rank_top_jobs(payload: RankRequest, request: Request, response: Response):
-        """Top-k jobs from the indexed corpus for a resume, with skill gaps.
+        """Top-k jobs from the indexed corpus for a resume, with skill gaps and calibrated fit.
         Identical requests are served from a short-lived cache (header ``X-Cache: hit``)."""
         reg = registry_of(request)
         engine = engine_for(request, payload.model)
@@ -269,7 +269,8 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
         key = None
         if cache is not None:
             key = rank_cache_key(payload.resume_text, engine.name, payload.top_k, filters,
-                                 VERSION, reg.total_indexed)
+                                 VERSION, reg.total_indexed, skills_override=payload.skills_override,
+                                 experience_years=payload.experience_years)
             cached = cache.get(key)
             if cached is not None:
                 metrics.cache_requests.labels(result="hit").inc()
@@ -277,18 +278,11 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
                                 headers={**response.headers, "X-Cache": "hit"})
             metrics.cache_requests.labels(result="miss").inc()
 
-        resume_skills = extract_skills_from_text(payload.resume_text)
+        profile = build_profile(payload.resume_text, payload.skills_override, payload.experience_years)
+        engine_filters, min_band = split_filters(filters)
         with metrics.time_engine(engine.name, "rank_jobs"):
-            ranked = engine.rank_jobs(payload.resume_text, top_k=payload.top_k, filters=filters)
-        items = []
-        for r in ranked:
-            exp = explain_match(r["score"], resume_skills, r.get("skills", []), r["title"], r["company"])
-            items.append(RankedJobItem(
-                rank=r["rank"], job_id=r["job_id"], title=r["title"], company=r["company"],
-                location=r["location"], score=r["score"], matched_skills=exp.matched_skills,
-                missing_skills=exp.missing_skills, explanation=exp.explanation,
-                posting_count=r.get("posting_count", 1),
-            ))
+            scored = rank_with_fit(reg, engine, profile, payload.top_k, engine_filters, min_band)
+        items = [s.item for s in scored]
         result = RankResponse(engine=engine.name, total_indexed=reg.total_indexed,
                               returned_count=len(items), jobs=items)
         if cache is not None:

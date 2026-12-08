@@ -63,7 +63,7 @@ def apply_filters(meta: pd.DataFrame, filters) -> "pd.Series":
     mask = pd.Series(True, index=meta.index)
     if not filters:
         return mask
-    for field in ("location", "company", "title"):
+    for field in ("location", "company", "title", "role"):
         value = filters.get(field)
         if value:
             mask &= meta[field].str.contains(re.escape(str(value)), case=False, na=False)
