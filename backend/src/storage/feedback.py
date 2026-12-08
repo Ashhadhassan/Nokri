@@ -16,11 +16,11 @@ change on a database that already holds data (create_all never alters tables).
 import hashlib
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional, Protocol
+from typing import Dict, List, Optional, Protocol, Tuple
 
-from sqlalchemy import Boolean, DateTime, Integer, String, create_engine, func, select
+from sqlalchemy import Boolean, DateTime, Integer, String, case, create_engine, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
@@ -73,9 +73,23 @@ class FeedbackStore(Protocol):
 
     def count(self) -> int: ...
 
+    def stats(self, days: int = 7, now: Optional[datetime] = None) -> "FeedbackStats": ...
+
     def ping(self) -> bool: ...
 
     def close(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class FeedbackStats:
+    total: int
+    thumbs_up: int
+    by_engine: Dict[str, Tuple[int, int]]  # engine -> (total, thumbs up); NULL engine reported as "unknown"
+    per_day: List[Tuple[str, int]]  # (ISO date, rows), oldest first, one entry per day including zeros
+
+    @property
+    def up_rate(self) -> Optional[float]:
+        return self.thumbs_up / self.total if self.total else None
 
 
 def _aware(ts: Optional[datetime]) -> Optional[datetime]:
@@ -141,6 +155,29 @@ class SQLFeedbackStore:
     def count(self) -> int:
         with Session(self.engine) as s:
             return s.scalar(select(func.count()).select_from(FeedbackRow)) or 0
+
+    def stats(self, days: int = 7, now: Optional[datetime] = None) -> FeedbackStats:
+        """Aggregates for the admin dashboard, computed in SQL (portable across SQLite and Postgres)."""
+        now = now or datetime.now(timezone.utc)
+        up = func.sum(case((FeedbackRow.thumbs_up.is_(True), 1), else_=0))
+        first_day = (now - timedelta(days=days - 1)).date()
+        since = datetime.combine(first_day, time.min, tzinfo=timezone.utc)
+        with Session(self.engine) as s:
+            total, ups = s.execute(select(func.count(FeedbackRow.id), up)).one()
+            by_engine = {
+                (engine or "unknown"): (int(n), int(u or 0))
+                for engine, n, u in s.execute(
+                    select(FeedbackRow.engine, func.count(FeedbackRow.id), up).group_by(FeedbackRow.engine))
+            }
+            # Bucket by UTC day in Python: date functions differ between SQLite and Postgres,
+            # and the window is small (one timestamp per row of the last few days).
+            per_day = {first_day + timedelta(days=i): 0 for i in range(days)}
+            for (ts,) in s.execute(select(FeedbackRow.ts).where(FeedbackRow.ts >= since)):
+                day = _aware(ts).astimezone(timezone.utc).date()
+                if day in per_day:
+                    per_day[day] += 1
+        return FeedbackStats(total=int(total or 0), thumbs_up=int(ups or 0), by_engine=by_engine,
+                             per_day=[(d.isoformat(), c) for d, c in per_day.items()])
 
     def ping(self) -> bool:
         try:
