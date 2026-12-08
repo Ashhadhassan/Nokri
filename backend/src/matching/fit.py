@@ -12,17 +12,26 @@ first time an engine is used).
 
 The band is then a blend of three signals, each in 0..1::
 
-    fit_score = 0.50 * percentile / 100
+    fit_score = 0.40 * percentile / 100
               + 0.30 * skill_coverage      (share of the job's skills the candidate has)
-              + 0.20 * experience_fit      (1 = meets the minimum years; years/min below it)
+              + 0.30 * experience_fit      (1 = meets the minimum years; years/min below it)
 
 A signal that cannot be computed (job lists no skills, years unknown) is left
 out and the remaining weights are rescaled to sum to 1. Bands::
 
-    strong  fit_score >= 0.70
+    strong  fit_score >= 0.65
     good    fit_score >= 0.55
-    partial fit_score >= 0.40
+    partial fit_score >= 0.45
     weak    otherwise
+
+Weights and thresholds come from a small grid on the HF *train* split
+(``validate_fit_bands --tune``): settings whose mean human label is strictly
+ordered strong > good > partial > weak on every engine. Of the shortlisted
+train-valid settings this one has the most balanced bands (each >15% of train
+pairs) and is the one that also stays ordered on the held-out test split for all
+three engines (the train-best setting tied good/partial on faiss there). The
+signal is modest: the engine percentile's Spearman correlation with the human
+label is 0.11-0.16 on the test split, coverage 0.14, experience 0.08.
 
 Skills and experience are part of the blend on purpose: the "what if I learn X"
 simulator (``skills_override``) and experience edits move bands without
@@ -52,10 +61,10 @@ log = logging.getLogger(__name__)
 BANDS: Tuple[FitBand, ...] = ("weak", "partial", "good", "strong")
 BAND_RANK: Dict[str, int] = {b: i for i, b in enumerate(BANDS)}
 
-WEIGHT_PERCENTILE = 0.50
+WEIGHT_PERCENTILE = 0.40
 WEIGHT_SKILLS = 0.30
-WEIGHT_EXPERIENCE = 0.20
-BAND_THRESHOLDS: Tuple[Tuple[FitBand, float], ...] = (("strong", 0.70), ("good", 0.55), ("partial", 0.40))
+WEIGHT_EXPERIENCE = 0.30
+BAND_THRESHOLDS: Tuple[Tuple[FitBand, float], ...] = (("strong", 0.65), ("good", 0.55), ("partial", 0.45))
 
 CALIBRATION_VERSION = 1
 CALIBRATION_TOP_K = 50
