@@ -71,6 +71,8 @@ export function errorMessage(e: unknown): string {
     if (e.status === 401) return 'This server needs an API key. Add it in Settings.'
     if (e.status === 429) return 'Too many requests. Wait a moment and try again.'
     if (e.status === 501) return 'This feature is not available on this server yet.'
+    if (e.status === 502 || e.status === 503 || e.status === 504)
+      return 'The server is starting up or unreachable. Try again in a moment.'
     if (e.status >= 500) return 'The server had a problem. Try again shortly.'
     return e.message
   }

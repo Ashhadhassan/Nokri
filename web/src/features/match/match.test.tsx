@@ -100,7 +100,7 @@ describe('Match', () => {
     renderWithApp(<MatchPage />)
     await checkFit()
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('The server had a problem. Try again shortly.')
+    expect(alert).toHaveTextContent('The server is starting up or unreachable. Try again in a moment.')
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Good fit')).toBeInTheDocument()
   })
