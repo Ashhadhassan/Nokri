@@ -50,18 +50,72 @@ jobs:
         run: ruff check backend frontend
       - name: Tests
         run: pytest -q -rs
+      - name: OpenAPI spec is up to date (web/openapi.json)
+        run: python -m backend.scripts.export_openapi --check
       - name: Build artifacts (smoke)
         run: python -m backend.scripts.build_artifacts
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Install Playwright (chromium only)
+        run: npx playwright install --with-deps chromium
+      - name: E2E (mock API)
+        # playwright.config.ts builds in mock mode and serves it with vite preview on :4184.
+        run: npx playwright test
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 14
+      - name: Lighthouse CI (performance warns, accessibility fails below 0.9)
+        # Reuses the mock build from the e2e step (npm run preview:mock); see web/lighthouserc.json.
+        run: |
+          test -f node_modules/.nokri/dist-mock/index.html || npm run build:mock
+          npx --yes @lhci/cli@0.15 autorun
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: web/.lighthouseci
+          if-no-files-found: ignore
+          retention-days: 14
+
   docker:
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, web]
     steps:
       - uses: actions/checkout@v4
       - name: Build API image
         run: docker build -f backend/Dockerfile -t matcher-api .
-      - name: Build UI image
+      - name: Build legacy Streamlit image
         run: docker build -f frontend/Dockerfile -t matcher-ui .
+      - name: Build web image
+        run: docker build -t matcher-web web
       - name: API starts with zero infrastructure (SQLite, in-process limits, no auth)
         run: |
           docker run -d --name api -p 8000:8000 matcher-api
@@ -98,7 +152,15 @@ jobs:
             "select count(*) from feedback where job_id='compose-smoke'")" = 1
           docker compose exec -T redis redis-cli --scan --pattern 'matcher:*' | grep -q 'matcher:rank:'
           curl -fs localhost:8000/metrics | grep -q 'matcher_rank_cache_requests_total{result="hit"} 1.0'
-          curl -fs localhost:8501/_stcore/health
+          # Web (nginx): health, SPA shell + fallback, security headers, /api proxy with the
+          # compose key injected server-side (the client below sends no X-API-Key).
+          curl -fs localhost:8501/healthz
+          curl -fs localhost:8501/ | grep -q 'Nokri'
+          curl -fs localhost:8501/jobs/some-id | grep -q 'id="root"'
+          curl -fsI localhost:8501/ | grep -qi '^content-security-policy:.*frame-ancestors'
+          curl -fs localhost:8501/api/health/ready | grep -q '"status"'
+          curl -fs localhost:8501/api/engines > /dev/null
+          curl -fs -X POST localhost:8501/api/rank -H 'content-type: application/json'             -d '{"resume_text":"Python developer","top_k":3}' | grep -q '"jobs"'
       - name: Compose logs on failure
         if: failure()
         run: docker compose logs --no-color

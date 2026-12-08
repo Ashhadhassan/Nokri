@@ -1,5 +1,6 @@
-# Full stack: API + UI + Postgres (feedback) + Redis (rate limits, /rank cache).
-#   docker compose up --build
+# Full stack: web UI (nginx + React) + API + Postgres (feedback) + Redis (rate limits, /rank cache).
+#   docker compose up --build                     -> app on http://localhost:8501
+#   docker compose --profile legacy up --build    -> also the legacy Streamlit UI on :8502
 # Secrets default to dev values. Override them in a .env file next to this one:
 #   MATCHER_API_KEY=...   POSTGRES_PASSWORD=...
 # The API alone needs none of this: with no MATCHER_DATABASE_URL / MATCHER_REDIS_URL
@@ -59,15 +60,36 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The new UI. nginx serves the SPA and proxies /api/* to the API, adding the API key
+  # server-side (API_KEY_FOR_PROXY), so the browser never holds it.
+  web:
+    build:
+      context: ./web
+    ports:
+      - "8501:80"
+    environment:
+      API_UPSTREAM: backend:8000
+      API_KEY_FOR_PROXY: ${MATCHER_API_KEY:-dev-local-key}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      <<: *timing
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Legacy Streamlit UI (internal admin / benchmarks), only with --profile legacy.
   frontend:
+    profiles: ["legacy"]
     build:
       context: .
       dockerfile: frontend/Dockerfile
     ports:
-      - "8501:8501"
+      - "8502:8501"
     environment:
       API_URL: http://backend:8000
       API_KEY: ${MATCHER_API_KEY:-dev-local-key}
+      NEW_UI_URL: http://localhost:8501
     depends_on:
       backend:
         condition: service_healthy

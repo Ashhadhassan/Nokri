@@ -5,3 +5,14 @@ models/*.json -text
 *.ps1 text eol=crlf
 *.pdf binary
 *.docx binary
+# Web app: the nginx entrypoint script and config run in Linux containers.
+web/nginx/* text eol=lf
+web/public/mockServiceWorker.js text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
