@@ -1,12 +1,14 @@
-import { PageHeader } from '../components/layout/PageHeader'
-import { EmptyState } from '../components/ui'
+import { useEffect } from 'react'
+import { useSearchParams } from 'react-router'
+import { BrowseJobs, RankedJobs } from '../features/jobs/Explorer'
+import { rememberJobsSearch } from '../features/jobs/params'
+import { useProfile } from '../state/profile'
 
-/** Owned by v2 Track C. Placeholder from Phase 0. */
+/** Job explorer: ranked "Jobs for you" with a resume, plain search without one. */
 export default function JobsPage() {
-  return (
-    <>
-      <PageHeader title="Jobs" />
-      <EmptyState title="Coming soon">Filters, sort, ranked job cards.</EmptyState>
-    </>
-  )
+  const { hasProfile } = useProfile()
+  const [sp] = useSearchParams()
+  const search = sp.toString()
+  useEffect(() => rememberJobsSearch(search), [search])
+  return hasProfile ? <RankedJobs /> : <BrowseJobs />
 }
