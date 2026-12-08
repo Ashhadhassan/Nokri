@@ -14,6 +14,7 @@ export interface paths {
         /**
          * Admin Stats
          * @description Feedback, cache and traffic statistics plus the latest benchmark results.
+         *     Requires an admin key (``MATCHER_ADMIN_API_KEYS``) unless auth is disabled.
          */
         get: operations["admin_stats_admin_stats_get"];
         put?: never;
@@ -107,6 +108,9 @@ export interface paths {
         /**
          * Skill Gaps
          * @description Missing skills aggregated over the resume's top-N jobs, ranked by how many jobs each would unlock.
+         *
+         *     ``unlocks`` counts jobs whose fit band would rise if that one skill were added
+         *     (bands recomputed from the score components; the engine runs once).
          */
         post: operations["skill_gaps_insights_gaps_post"];
         delete?: never;
@@ -125,6 +129,11 @@ export interface paths {
         /**
          * Search Jobs
          * @description Browse and filter the indexed (deduplicated) jobs, with facet counts for the filter panel.
+         *
+         *     ``q`` matches case-insensitively; every word must appear in the title, role,
+         *     company or skills. ``location`` / ``company`` / ``role`` are substring filters.
+         *     Facets (top 20 each) are computed over the filtered set; the location facet is
+         *     the country (last comma-separated part).
          */
         get: operations["search_jobs_jobs_get"];
         put?: never;
@@ -145,6 +154,7 @@ export interface paths {
         /**
          * Job Detail
          * @description One job with its full description and the character spans of each recognised skill.
+         *     Any posting id works, including postings collapsed into a distinct job as duplicates.
          */
         get: operations["job_detail_jobs__job_id__get"];
         put?: never;
@@ -166,7 +176,8 @@ export interface paths {
         put?: never;
         /**
          * Match Pair
-         * @description 0-100 match score plus skill gap for one resume and one job description.
+         * @description 0-100 match score, skill gap and calibrated fit for one resume and one job description.
+         *     ``skills_override`` / ``experience_years`` replace what is parsed from the resume.
          */
         post: operations["match_pair_match_post"];
         delete?: never;
@@ -206,7 +217,7 @@ export interface paths {
         put?: never;
         /**
          * Rank Top Jobs
-         * @description Top-k jobs from the indexed corpus for a resume, with skill gaps.
+         * @description Top-k jobs from the indexed corpus for a resume, with skill gaps and calibrated fit.
          *     Identical requests are served from a short-lived cache (header ``X-Cache: hit``).
          */
         post: operations["rank_top_jobs_rank_post"];
@@ -227,7 +238,8 @@ export interface paths {
         put?: never;
         /**
          * Review Resume
-         * @description Rule-based resume health check (contact info, sections, quantified achievements, length).
+         * @description Rule-based resume health check (contact info, sections, quantified achievements, length,
+         *     recognised skills, weak openings). Deterministic; the text is not stored.
          */
         post: operations["review_resume_resume_review_post"];
         delete?: never;

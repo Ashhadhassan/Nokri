@@ -1,6 +1,15 @@
 # 🎯 Resume-to-Job Matcher
 
-Scores how well a resume fits a job (0–100), ranks the best-matching jobs from an indexed corpus, and explains the result as matched and missing skills.
+Upload a resume and see the jobs you fit best and the skills to learn next. Nokri scores a resume against every job, shows a **fit band** (Strong / Good / Partial / Weak) with a "why this score" breakdown, and turns the missing skills into a learning roadmap.
+
+**What the web app does**
+- **Upload or paste a resume**, or try a sample. Everything stays in your browser tab; the server never stores resume text.
+- **Editable profile:** fix the detected skills and years of experience, and get a rule-based resume health check.
+- **Job explorer:** filters (location, company, role, minimum fit, experience), sorting, shareable URLs, and job details with your skills highlighted in the text.
+- **Shortlist and compare:** save jobs with notes, compare up to 3 side by side, and export to CSV or PDF.
+- **Insights:** the missing skills that would improve your fit for the most jobs, plus a "what if I learn X?" simulator.
+- **Admin dashboard:** feedback, cache hit rate and benchmarks (admin key required).
+- Light and dark themes, phone-sized layouts and keyboard support; accessibility checks run in CI.
 
 There are three interchangeable engines:
 
@@ -48,7 +57,7 @@ flowchart LR
         Train --> LGBM[lgbm_ranker.txt + calibration]
     end
     subgraph Serving
-        UI[Streamlit UI] -- HTTP --> API[FastAPI]
+        UI[React web app] -- /api --> API[FastAPI]
         API --> Parser[in-memory PDF/DOCX/TXT parser]
         API --> Engines{tfidf / faiss / lgbm}
         Engines --> Explainer[skill-gap explainer]
@@ -70,7 +79,9 @@ backend/
     ranking/        Corpus prep, TF-IDF, FAISS, features, two-stage LightGBM
   scripts/          build_artifacts, train_ranker, evaluate, data prep
   tests/            pytest suite (unit, API, model)
-frontend/app.py     Streamlit client of the API
+web/                React + TypeScript + Tailwind app (Vite); typed client generated from web/openapi.json
+  e2e/              Playwright end-to-end and accessibility tests
+frontend/app.py     Legacy Streamlit client (run.ps1 -Legacy, or compose profile `legacy`)
 data/processed/     Job corpus, resumes, skills taxonomy (committed)
 models/             LightGBM model + calibration (committed); TF-IDF/FAISS are built
 docs/               Benchmarks, audit report, improvement plan
@@ -81,9 +92,9 @@ docs/               Benchmarks, audit report, improvement plan
 ## Quickstart
 
 ### One command (no Docker)
-Needs Python 3.12. The first run creates `.venv`, installs CPU-only dependencies, builds the indexes and downloads the two embedding models (about 5 minutes). Later runs start in about 20 seconds.
+Needs Python 3.12 and Node.js 20.19+ (without Node the launcher falls back to the legacy Streamlit UI). The first run creates `.venv`, installs CPU-only dependencies, builds the indexes and downloads the two embedding models (about 5 minutes). Later runs start in about 20 seconds.
 ```powershell
-.un.ps1            # Windows: API + UI, opens http://localhost:8501
+.\run.ps1            # Windows: API + UI, opens http://localhost:8501
 ```
 ```bash
 ./run.sh              # Linux / macOS / Git Bash
@@ -94,9 +105,10 @@ Needs Python 3.12. The first run creates `.venv`, installs CPU-only dependencies
 | `-Setup` / `--setup` | Install and build only |
 | `-ApiOnly` / `--api-only` | Start only the API |
 | `-NoBrowser` / `--no-browser` | Don't open the browser |
+| `-Legacy` / `--legacy` | Serve the old Streamlit UI instead of the web app |
 | `-Port` / `--port`, `-UiPort` / `--ui-port` | Change ports (default 8000 / 8501) |
 
-If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .un.ps1`. Optional settings go in a `.env` file; copy [`.env.example`](.env.example). On Windows, keep the repo path under ~90 characters or enable long paths, because some torch files exceed `MAX_PATH`.
+If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\run.ps1`. Optional settings go in a `.env` file; copy [`.env.example`](.env.example). On Windows, keep the repo path under ~90 characters or enable long paths, because some torch files exceed `MAX_PATH`.
 
 To try it quickly, paste or upload one of the fictional resumes in [`data/samples/`](data/samples/). Check any running deployment with:
 ```bash
@@ -108,7 +120,8 @@ python -m backend.scripts.smoke_test --base-url http://localhost:8000 --all-engi
 docker compose up --build
 ```
 - API: http://localhost:8000/docs
-- UI: http://localhost:8501
+- Web app: http://localhost:8501 (nginx serves the app and proxies `/api` to the API, adding the compose API key server-side)
+- Legacy Streamlit UI: `docker compose --profile legacy up` → http://localhost:8502
 
 The API image builds the TF-IDF/FAISS artifacts and bakes in the embedding model at build time, so containers start offline.
 
@@ -120,7 +133,17 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-dev.txt
 python -m backend.scripts.build_artifacts      # ~1 min; downloads MiniLM on first run (bge-small downloads on first API start)
 uvicorn backend.src.api.main:app --port 8000
-streamlit run frontend/app.py                   # in a second terminal
+cd web; npm ci; npm run dev                     # second terminal: http://localhost:5173, proxies /api to :8000
+```
+
+### Web app development
+```powershell
+cd web
+npm run dev:mock        # whole UI on mock data, no backend needed
+npm test                # unit tests (Vitest + MSW)
+npm run e2e             # Playwright flow + accessibility checks, desktop and mobile
+npm run lint; npm run typecheck
+npm run gen:api         # after changing API models: regenerate types (first: python -m backend.scripts.export_openapi)
 ```
 
 ### Tests, lint, evaluation
@@ -149,10 +172,19 @@ python -m backend.scripts.train_ranker
 | POST | `/match` | key | `{resume_text, job_description, job_title?, model?}`. Returns score, matched/missing skills and an explanation |
 | POST | `/rank` | key | `{resume_text, top_k (1–50), model?, filters?: {location, company, title}}`. Returns ranked jobs. Repeats are served from cache (`X-Cache: hit`) |
 | POST | `/feedback` | key | Thumbs up/down on a result. Stored in SQL with a hashed resume ID, never resume text. Returns the row `id` |
+| GET | `/jobs` | key | Search and filter the distinct jobs (`q`, `location`, `company`, `role`, `page`, `page_size`) with facet counts |
+| GET | `/jobs/{id}` | key | One job with its full description and the character spans of each recognised skill |
+| POST | `/insights/gaps` | key | Missing skills across your top-N jobs, ranked by how many jobs each would move up a band |
+| POST | `/resume/review` | key | Rule-based resume health check (contact, sections, numbers, length, skills, weak openings) |
+| GET | `/admin/stats` | admin key | Feedback, cache and traffic stats plus benchmarks. Needs a key from `MATCHER_ADMIN_API_KEYS`; open only when auth is off |
+
+`/match` and `/rank` also accept `skills_override` and `experience_years` (the user's edits; both are part of the cache key), `/rank` filters accept `role` and `min_fit_band`, and every result carries `fit`: band, percentile and the score components.
+
+**Fit bands.** Raw scores aren't comparable across engines, so each score becomes a percentile of that engine's own score distribution (`models/score_calibration.json`, built automatically). The band blends `0.40 × percentile + 0.30 × skill coverage + 0.30 × experience fit` (strong ≥ 0.65, good ≥ 0.55, partial ≥ 0.45). On the held-out human-labelled split the bands are correctly ordered for every engine (`python -m backend.scripts.validate_fit_bands`), but the signal is weak (Spearman 0.11–0.16) and faiss separates good, partial and weak poorly. Because the blend weights similarity and experience, a job can show "Strong fit" with fewer than half its skills matched. The card always shows the matched and missing skill counts next to the band. A stricter skill-coverage rule was tried and rejected, because it broke the band order on the human labels.
 
 `model` is one of `tfidf`, `faiss` or `lgbm`. An engine that isn't loaded returns 422.
 
-**Auth.** When `MATCHER_API_KEYS` is set, every endpoint marked "key" needs an `X-API-Key` header and returns 401 without one. Health and metrics stay public so orchestrators and Prometheus can reach them; keep `/metrics` off the public internet at the proxy. With `MATCHER_API_KEYS` empty (the default) auth is off. The Streamlit UI sends its `API_KEY` env var as the header. `docker compose` sets one key, `dev-local-key` unless you override `MATCHER_API_KEY`:
+**Auth.** When `MATCHER_API_KEYS` is set, every endpoint marked "key" needs an `X-API-Key` header and returns 401 without one. Health and metrics stay public so orchestrators and Prometheus can reach them; keep `/metrics` off the public internet at the proxy. With `MATCHER_API_KEYS` empty (the default) auth is off. The web app sends a key saved in Settings (or a build-time `VITE_API_KEY`); behind the Docker nginx proxy the key is added server-side, so browsers never need it. `docker compose` sets one key, `dev-local-key` unless you override `MATCHER_API_KEY`:
 ```bash
 curl -H "X-API-Key: dev-local-key" -H "content-type: application/json"      -d '{"resume_text":"Python developer","top_k":3}' localhost:8000/rank
 ```

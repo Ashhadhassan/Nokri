@@ -59,3 +59,4 @@ Thumbs.db
 .ruff_cache/
 .coverage
 htmlcov/
+models/score_calibration.json

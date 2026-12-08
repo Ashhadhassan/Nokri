@@ -1,6 +1,6 @@
 # v2 Plan: Better Design, New Features, Parallel Delivery
 
-Status: proposal (nothing implemented yet). Builds on v1.2 (PR #2): one-command launcher, three engines, smoke test, production infra.
+Status: **implemented** on branch `feature/v2` (P0 and P1 features, plus resume health check and admin dashboard from P2). Not done: AI tailoring tips, skill vocabulary cleanup, real job ingestion (P3). Builds on v1.2 (PR #2): one-command launcher, three engines, smoke test, production infra.
 
 ---
 

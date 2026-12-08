@@ -1502,7 +1502,7 @@
   "paths": {
     "/admin/stats": {
       "get": {
-        "description": "Feedback, cache and traffic statistics plus the latest benchmark results.",
+        "description": "Feedback, cache and traffic statistics plus the latest benchmark results.\nRequires an admin key (``MATCHER_ADMIN_API_KEYS``) unless auth is disabled.",
         "operationId": "admin_stats_admin_stats_get",
         "responses": {
           "200": {
@@ -1642,7 +1642,7 @@
     },
     "/insights/gaps": {
       "post": {
-        "description": "Missing skills aggregated over the resume's top-N jobs, ranked by how many jobs each would unlock.",
+        "description": "Missing skills aggregated over the resume's top-N jobs, ranked by how many jobs each would unlock.\n\n``unlocks`` counts jobs whose fit band would rise if that one skill were added\n(bands recomputed from the score components; the engine runs once).",
         "operationId": "skill_gaps_insights_gaps_post",
         "requestBody": {
           "content": {
@@ -1689,7 +1689,7 @@
     },
     "/jobs": {
       "get": {
-        "description": "Browse and filter the indexed (deduplicated) jobs, with facet counts for the filter panel.",
+        "description": "Browse and filter the indexed (deduplicated) jobs, with facet counts for the filter panel.\n\n``q`` matches case-insensitively; every word must appear in the title, role,\ncompany or skills. ``location`` / ``company`` / ``role`` are substring filters.\nFacets (top 20 each) are computed over the filtered set; the location facet is\nthe country (last comma-separated part).",
         "operationId": "search_jobs_jobs_get",
         "parameters": [
           {
@@ -1821,7 +1821,7 @@
     },
     "/jobs/{job_id}": {
       "get": {
-        "description": "One job with its full description and the character spans of each recognised skill.",
+        "description": "One job with its full description and the character spans of each recognised skill.\nAny posting id works, including postings collapsed into a distinct job as duplicates.",
         "operationId": "job_detail_jobs__job_id__get",
         "parameters": [
           {
@@ -1869,7 +1869,7 @@
     },
     "/match": {
       "post": {
-        "description": "0-100 match score plus skill gap for one resume and one job description.",
+        "description": "0-100 match score, skill gap and calibrated fit for one resume and one job description.\n``skills_override`` / ``experience_years`` replace what is parsed from the resume.",
         "operationId": "match_pair_match_post",
         "requestBody": {
           "content": {
@@ -1962,7 +1962,7 @@
     },
     "/rank": {
       "post": {
-        "description": "Top-k jobs from the indexed corpus for a resume, with skill gaps.\nIdentical requests are served from a short-lived cache (header ``X-Cache: hit``).",
+        "description": "Top-k jobs from the indexed corpus for a resume, with skill gaps and calibrated fit.\nIdentical requests are served from a short-lived cache (header ``X-Cache: hit``).",
         "operationId": "rank_top_jobs_rank_post",
         "requestBody": {
           "content": {
@@ -2009,7 +2009,7 @@
     },
     "/resume/review": {
       "post": {
-        "description": "Rule-based resume health check (contact info, sections, quantified achievements, length).",
+        "description": "Rule-based resume health check (contact info, sections, quantified achievements, length,\nrecognised skills, weak openings). Deterministic; the text is not stored.",
         "operationId": "review_resume_resume_review_post",
         "requestBody": {
           "content": {
