@@ -14,7 +14,7 @@ scrapes each replica.
 
 import time
 from contextlib import contextmanager
-from typing import Iterable, Mapping
+from typing import Dict, Iterable, Mapping
 
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -76,6 +76,16 @@ class Metrics:
             self.model_loaded.labels(engine=name).set(1)
         for name in unavailable:
             self.model_loaded.labels(engine=name).set(0)
+
+    def cache_counts(self) -> Dict[str, int]:
+        """/rank cache hits and misses so far (this process)."""
+        return {r: int(self.registry.get_sample_value("matcher_rank_cache_requests_total", {"result": r}) or 0)
+                for r in ("hit", "miss")}
+
+    def requests_total(self) -> int:
+        """HTTP requests served so far (this process), all routes and statuses."""
+        return int(sum(sample.value for metric in self.http_requests.collect() for sample in metric.samples
+                       if sample.name == "matcher_http_requests_total"))
 
     def render(self) -> bytes:
         return generate_latest(self.registry)

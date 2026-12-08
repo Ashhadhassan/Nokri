@@ -25,7 +25,7 @@ import json
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
+from typing import Dict, FrozenSet, Iterable, Iterator, List, Optional, Set, Tuple
 
 from backend.src.config import get_settings
 
@@ -147,24 +147,48 @@ class SkillExtractor:
 
     def extract_skills(self, text: str) -> List[str]:
         """Return sorted canonical skills found in ``text``."""
+        return sorted({canonical for canonical, _, _ in self.iter_matches(text)})
+
+    def skill_spans(self, text: str) -> List[Tuple[str, int, int]]:
+        """Every recognised occurrence as (canonical skill, start, end) character
+        offsets into ``text``, sorted by position. Uses the same matching as
+        ``extract_skills``, so the set of skills is identical."""
+        return sorted(set(self.iter_matches(text)), key=lambda m: (m[1], m[2], m[0]))
+
+    def iter_matches(self, text: str) -> Iterator[Tuple[str, int, int]]:
+        """Yield (canonical skill, start, end) for every match, generic skills excluded."""
         if not text or not isinstance(text, str):
-            return []
+            return
 
         text_lower = text.lower()
-        found: Set[str] = set()
+
+        def emit(canonical: str, start: int, end: int):
+            if canonical in self.generic_skills:
+                return None
+            while start < end and text[start] in ".-":
+                start += 1
+            while end > start and text[end - 1] in ".-":
+                end -= 1
+            return canonical, start, end
 
         # Slash-joined (ci/cd) and dotted (.net) terms checked before tokenising.
+        # Offsets come from the lower-cased text; clamped in the rare case lowering changed its length.
+        n_chars = len(text)
         for m in _SLASH_TERM_RE.finditer(text_lower):
             term = m.group().strip(".-")
             if term in self.taxonomy and term not in self.blocked_aliases:
-                found.add(self.taxonomy[term])
+                hit = emit(self.taxonomy[term], min(m.start(), n_chars), min(m.end(), n_chars))
+                if hit:
+                    yield hit
         for m in _DOT_TERM_RE.finditer(text_lower):
             if m.group() in self.taxonomy and m.group() not in self.blocked_aliases:
-                found.add(self.taxonomy[m.group()])
+                hit = emit(self.taxonomy[m.group()], min(m.start(), n_chars), min(m.end(), n_chars))
+                if hit:
+                    yield hit
 
         matches = list(_TOKEN_RE.finditer(text))
         if not matches:
-            return sorted(found - self.generic_skills)
+            return
         surfaces = [m.group() for m in matches]
         lowers = [s.lower() for s in surfaces]
         starts = [m.start() for m in matches]
@@ -178,9 +202,9 @@ class SkillExtractor:
                     continue
                 if n == 1 and not self._single_token_ok(phrase, i, surfaces, lowers, starts, text):
                     continue
-                found.add(canonical)
-
-        return sorted(found - self.generic_skills)
+                hit = emit(canonical, starts[i], matches[i + n - 1].end())
+                if hit:
+                    yield hit
 
 
 @lru_cache(maxsize=1)
