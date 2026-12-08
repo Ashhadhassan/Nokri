@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # One-command local run of the Resume-to-Job Matcher (no Docker).
 #
-#   ./run.sh                 install if needed, build if needed, start API + UI
+#   ./run.sh                 install if needed, build if needed, start API + web UI
 #   ./run.sh --api-only      API only (http://localhost:8000/docs)
+#   ./run.sh --legacy        API + the legacy Streamlit UI instead of the web app
 #   ./run.sh --setup         install + build, then exit
 #   ./run.sh --smoke         install + build, start the API, run smoke checks, stop
 #   options: --port N (API, default 8000)  --ui-port N (default 8501)  --no-browser
 #
+# The web app (web/) needs Node.js 20.19+; without it the Streamlit UI is used.
+# MATCHER_VENV=<dir> uses an existing virtual environment instead of .venv.
 # Works on Linux, macOS and Git Bash on Windows. Ctrl+C stops everything it started.
 set -euo pipefail
 
@@ -16,8 +19,9 @@ API_ONLY=0
 NO_BROWSER=0
 SETUP_ONLY=0
 SMOKE=0
+LEGACY=0
 
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --port) PORT="$2"; shift 2 ;;
@@ -26,6 +30,7 @@ while [ $# -gt 0 ]; do
     --no-browser) NO_BROWSER=1; shift ;;
     --setup) SETUP_ONLY=1; shift ;;
     --smoke) SMOKE=1; shift ;;
+    --legacy) LEGACY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 2 ;;
   esac
@@ -37,8 +42,8 @@ cd "$ROOT"
 TORCH_SPEC="torch==2.15.0"
 TORCH_INDEX="https://download.pytorch.org/whl/cpu"
 REQ_FILES=(backend/requirements.txt frontend/requirements.txt)
-STAMP=".venv/.matcher-deps.sha256"
 LOG_DIR="data/logs"
+MIN_NODE="20.19.0"
 
 step() { printf '\033[36m==> %s\033[0m\n' "$*"; }
 fail() { printf '\033[31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -64,7 +69,14 @@ export PYTHONUNBUFFERED=1
 export API_URL="${API_URL:-http://localhost:$PORT}"
 
 # ---------------------------------------------------------------- Python + venv
-if [ -x .venv/Scripts/python.exe ]; then VENV_PY=.venv/Scripts/python.exe; else VENV_PY=.venv/bin/python; fi
+# MATCHER_VENV points at an existing virtual environment (e.g. one shared by several checkouts).
+VENV_DIR="${MATCHER_VENV:-.venv}"
+if command -v cygpath >/dev/null 2>&1; then VENV_DIR="$(cygpath -u "$VENV_DIR")"; fi
+STAMP="$VENV_DIR/.matcher-deps.sha256"
+venv_python() {
+  if [ -x "$VENV_DIR/Scripts/python.exe" ]; then echo "$VENV_DIR/Scripts/python.exe"; else echo "$VENV_DIR/bin/python"; fi
+}
+VENV_PY="$(venv_python)"
 
 find_python() {
   # Prints a command for Python 3.12 (3.11+ accepted with a warning).
@@ -92,10 +104,11 @@ if command -v cygpath >/dev/null 2>&1 && [ ! -f "$STAMP" ]; then
 fi
 
 if [ ! -x "$VENV_PY" ]; then
+  [ -z "${MATCHER_VENV:-}" ] || fail "MATCHER_VENV=$MATCHER_VENV has no Python (bin/python or Scripts/python.exe)"
   PY_CMD="$(find_python)" || fail "Python 3.12 not found. Install it from https://www.python.org/downloads/"
-  step "Creating .venv with $PY_CMD"
-  $PY_CMD -m venv .venv
-  if [ -x .venv/Scripts/python.exe ]; then VENV_PY=.venv/Scripts/python.exe; else VENV_PY=.venv/bin/python; fi
+  step "Creating $VENV_DIR with $PY_CMD"
+  $PY_CMD -m venv "$VENV_DIR"
+  VENV_PY="$(venv_python)"
 fi
 
 # ---------------------------------------------------------------- dependencies
@@ -131,6 +144,62 @@ fi
 if [ ! -f "$MODELS_DIR/lgbm_job_vectors.npz" ]; then
   step "Precomputing re-ranker job vectors (one-off)"
   "$VENV_PY" -c "from backend.src.engines import load_engines; r = load_engines(); print('engines:', list(r.engines), r.errors)"
+fi
+
+# ---------------------------------------------------------------- web app (Node)
+node_ok() {
+  # True when node exists and is at least $MIN_NODE; prints the version found.
+  command -v node >/dev/null 2>&1 || return 1
+  local v
+  v="$(node -p 'process.versions.node' 2>/dev/null | tr -d '\r')" || return 1
+  echo "$v"
+  node -e 'const a=process.argv[1].split(".").map(Number),b=process.argv[2].split(".").map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])process.exit(a[i]>b[i]?0:1)}' "$v" "$MIN_NODE"
+}
+
+prepare_web() {
+  local lock_want lock_have build_want build_have stale=0
+  lock_want="$("$VENV_PY" -c "$HASH_CODE" npm-ci web/package-lock.json | tr -d '\r\n')"
+  lock_have="$(tr -d '\r\n' < web/node_modules/.nokri-lock.sha256 2>/dev/null || true)"
+  if [ "$lock_want" != "$lock_have" ]; then
+    step "Installing web dependencies (npm ci)"
+    (cd web && npm ci --no-audit --no-fund)
+    printf '%s\n' "$lock_want" > web/node_modules/.nokri-lock.sha256
+  else
+    step "Web dependencies up to date"
+  fi
+  # An API started with MATCHER_API_KEYS needs a key: VITE_API_KEY, else the Streamlit API_KEY.
+  if [ -z "${VITE_API_KEY:-}" ] && [ -n "${API_KEY:-}" ]; then export VITE_API_KEY="$API_KEY"; fi
+  build_want="$("$VENV_PY" -c "$HASH_CODE" "vite-key:${VITE_API_KEY:-}" | tr -d '\r\n')"
+  build_have="$(tr -d '\r\n' < web/node_modules/.nokri-build.sha256 2>/dev/null || true)"
+  if [ ! -f web/dist/index.html ] || [ "$build_want" != "$build_have" ]; then
+    stale=1
+  elif [ -n "$(find web/src web/public web/index.html web/package-lock.json web/vite.config.ts web/tsconfig*.json \
+                 web/.env web/.env.production web/node_modules/.nokri-lock.sha256 \
+                 -newer web/dist/index.html -print -quit 2>/dev/null)" ]; then
+    stale=1
+  fi
+  if [ "$stale" = 1 ]; then
+    step "Building the web app (npm run build)"
+    (cd web && npm run build)
+    printf '%s\n' "$build_want" > web/node_modules/.nokri-build.sha256
+  else
+    step "Web app build up to date"
+  fi
+}
+
+UI_MODE=none
+if [ "$API_ONLY" = 0 ] && [ "$SMOKE" = 0 ]; then
+  if [ "$LEGACY" = 1 ]; then
+    UI_MODE=streamlit
+  elif NODE_VER="$(node_ok)"; then
+    UI_MODE=web
+    step "Node.js $NODE_VER found: preparing the web app"
+    prepare_web
+  else
+    if [ -n "${NODE_VER:-}" ]; then why="Node.js $NODE_VER is too old"; else why="Node.js was not found"; fi
+    printf '\033[33mWARNING: %s; the new web app needs Node.js %s or newer (https://nodejs.org). Falling back to the legacy Streamlit UI.\033[0m\n' "$why" "$MIN_NODE" >&2
+    UI_MODE=streamlit
+  fi
 fi
 
 if [ "$SETUP_ONLY" = 1 ]; then step "Setup complete"; exit 0; fi
@@ -233,11 +302,19 @@ if [ "$API_ONLY" = 1 ]; then
   exit $?
 fi
 
-# Headless avoids Streamlit's first-run e-mail prompt; we open the browser once it is up.
-step "Starting UI on http://localhost:$UI_PORT  (Ctrl+C to stop both)"
-"$VENV_PY" -m streamlit run frontend/app.py --server.port "$UI_PORT" \
-  --server.address 127.0.0.1 --server.headless true --browser.gatherUsageStats false &
-UI_PID=$!
+if [ "$UI_MODE" = web ]; then
+  # vite preview serves web/dist and proxies /api/* to API_TARGET (see web/vite.config.ts).
+  step "Starting web app on http://localhost:$UI_PORT  (Ctrl+C to stop both)"
+  (cd web && API_TARGET="http://127.0.0.1:$PORT" exec node node_modules/vite/bin/vite.js preview \
+    --host 127.0.0.1 --port "$UI_PORT" --strictPort) &
+  UI_PID=$!
+else
+  # Headless avoids Streamlit's first-run e-mail prompt; we open the browser once it is up.
+  step "Starting legacy Streamlit UI on http://localhost:$UI_PORT  (Ctrl+C to stop both)"
+  "$VENV_PY" -m streamlit run frontend/app.py --server.port "$UI_PORT" \
+    --server.address 127.0.0.1 --server.headless true --browser.gatherUsageStats false &
+  UI_PID=$!
+fi
 for _ in $(seq 1 120); do
   port_busy "$UI_PORT" && break
   kill -0 "$UI_PID" 2>/dev/null || break

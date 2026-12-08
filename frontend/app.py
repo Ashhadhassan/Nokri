@@ -94,6 +94,14 @@ def _fmt_ci(v):
     return ", ".join(f"{x:.3f}" for x in v)
 
 
+# -------------------------------------------------------------- legacy banner
+NEW_UI_URL = os.environ.get("NEW_UI_URL", "http://localhost:8501").strip()
+st.info(
+    "This is the **legacy Streamlit UI**, kept as an internal admin and benchmarks tool. "
+    f"The new Nokri web app is the default UI: [{NEW_UI_URL}]({NEW_UI_URL}).",
+    icon="ℹ️",
+)
+
 # -------------------------------------------------------------- sidebar
 st.sidebar.title("🎯 Job Matcher")
 def wait_for_api(timeout_s: float = 180.0):

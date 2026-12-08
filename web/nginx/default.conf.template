@@ -1,0 +1,79 @@
+# Nokri web: serves the built SPA and proxies /api/* to the FastAPI service.
+#
+# Rendered at container start by the nginx image's envsubst step
+# (/etc/nginx/templates/*.template -> /etc/nginx/conf.d/). Only the variables matched by
+# NGINX_ENVSUBST_FILTER (see the Dockerfile) are substituted; nginx's own $variables are left alone.
+#   API_UPSTREAM        host:port of the API, e.g. backend:8000
+# The optional server-side API key (API_KEY_FOR_PROXY) is NOT templated here: the
+# 15-nokri-api-key.sh entrypoint script writes /etc/nginx/nokri/api-key.conf, which holds a
+# proxy_set_header line when a key is set and nothing otherwise (so no empty header is sent
+# and a key typed in the browser's Settings still passes through).
+
+# Keep the caller's X-Request-ID; otherwise use nginx's own random id, so API logs correlate.
+map $http_x_request_id $nokri_request_id {
+    ""      $request_id;
+    default $http_x_request_id;
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    server_tokens off;
+    client_max_body_size 3m;   # the API accepts uploads up to 2 MB
+
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_types text/plain text/css text/javascript application/javascript application/json
+               application/manifest+json image/svg+xml;
+
+    include /etc/nginx/nokri/security-headers.conf;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Hashed file names from Vite: safe to cache forever.
+    location /assets/ {
+        include /etc/nginx/nokri/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # The HTML shell must always be revalidated so a new deploy is picked up at once.
+    location = /index.html {
+        include /etc/nginx/nokri/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    location /api/ {
+        # The trailing slash strips the /api prefix: /api/rank -> http://API_UPSTREAM/rank
+        proxy_pass http://${API_UPSTREAM}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $nokri_request_id;
+        include /etc/nginx/nokri/api-key.conf;
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # Client-side routes (/jobs, /jobs/123, ...) fall back to the SPA shell.
+    location / {
+        include /etc/nginx/nokri/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}
