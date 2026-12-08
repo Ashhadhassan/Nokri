@@ -8,11 +8,14 @@
     "dev:mock": "vite --mode mock",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "build:mock": "vite build --mode mock --outDir node_modules/.nokri/dist-mock --emptyOutDir",
+    "preview:mock": "vite preview --mode mock --outDir node_modules/.nokri/dist-mock --port 4184 --strictPort",
     "lint": "oxlint src e2e",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "lighthouse": "npx --yes @lhci/cli@0.15 autorun",
     "gen:api": "npx --yes -p typescript@5 -p openapi-typescript@7 openapi-typescript openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {

@@ -1,0 +1,13 @@
+# Build context is web/ (see web/Dockerfile).
+node_modules
+dist
+test-results
+playwright-report
+blob-report
+.lighthouseci
+coverage
+*.tsbuildinfo
+.env.local
+.env.*.local
+Dockerfile
+.dockerignore
