@@ -64,7 +64,8 @@ test('main flow: sample resume to shortlisted job, export, profile, insights', a
   await addSkill.fill('Kubernetes')
   await addSkill.press('Enter')
   await expect(page.getByRole('main').getByText('Kubernetes', { exact: true }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Find jobs' })).toBeVisible()
+  // 'Find jobs' navigates, so it is a link styled as a button.
+  await expect(page.getByRole('link', { name: 'Find jobs' })).toBeVisible()
 
   // Insights
   await navLink(page, '/insights').click()
