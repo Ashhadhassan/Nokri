@@ -68,6 +68,10 @@ class Settings(BaseSettings):
         return self._abs(self.models_dir) / "lgbm_calibration.json"
 
     @property
+    def score_calibration_path(self) -> Path:
+        return self._abs(self.models_dir) / "score_calibration.json"
+
+    @property
     def feedback_path(self) -> Path:
         return self._abs(self.data_dir) / "logs" / "feedback.jsonl"
 
@@ -80,6 +84,8 @@ class Settings(BaseSettings):
     database_url: str = ""  # SQLAlchemy URL for feedback; empty = SQLite in data/logs/feedback.db
     redis_url: str = ""  # shared rate limits + /rank cache; empty = in-process fallbacks
     api_keys: List[str] = Field(default_factory=list)  # JSON list; empty = auth disabled
+    # JSON list of keys allowed on /admin/*. Empty: admin is open only when auth is disabled (local dev).
+    admin_api_keys: List[str] = Field(default_factory=list)
     rate_limit_requests: int = 120  # per identity per window; 0 disables
     rate_limit_window_s: int = 60
     rank_cache_ttl_s: int = 300  # 0 disables the /rank response cache

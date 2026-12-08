@@ -26,8 +26,8 @@ class BaseJobRanker(ABC):
         """Top-k jobs from the indexed corpus, best first.
 
         Each item has: rank, job_id, title, company, location, score (0-100),
-        skills, posting_count. ``filters`` may contain location/company/title
-        substrings; filtered searches still return up to ``top_k`` results.
+        skills, posting_count, role, experience. ``filters`` may contain
+        location/company/title/role substrings; filtered searches still return up to ``top_k`` results.
         """
 
 
@@ -49,6 +49,8 @@ def build_results(meta: pd.DataFrame, indices: Sequence[int], scores: Sequence[f
             "score": round(float(score), 2),
             "skills": list(row["skills"]) if row["skills"] is not None else [],
             "posting_count": int(row.get("posting_count", 1)),
+            "role": row.get("role"),
+            "experience": row.get("experience"),
         })
     return out
 
