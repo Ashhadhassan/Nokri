@@ -45,6 +45,7 @@ from backend.src.api.models import (
 )
 from backend.src.api.ratelimit import build_rate_limiter
 from backend.src.api.security import ApiKeyAuth, api_key_header
+from backend.src.api.v2 import router as v2_router
 from backend.src.config import get_settings
 from backend.src.engines import EngineRegistry, load_engines
 from backend.src.matching.explainer import explain_match
@@ -316,6 +317,7 @@ def create_app(registry: Optional[EngineRegistry] = None, *,
         metrics.feedback_records.inc()
         return FeedbackResponse(status="recorded", id=row_id)
 
+    api.include_router(v2_router)
     app.include_router(api)
     return app
 

@@ -1,0 +1,529 @@
+{
+  "total": 337,
+  "page": 1,
+  "page_size": 20,
+  "items": [
+    {
+      "job_id": "1089843540111562",
+      "title": "Digital Marketing Specialist",
+      "role": "Social Media Manager",
+      "company": "Icahn Enterprises",
+      "location": "Douglas, Isle of Man",
+      "experience": "5 to 15 Years",
+      "skills": [
+        "Facebook",
+        "Instagram",
+        "Twitter",
+        "Social media platforms (e.g."
+      ],
+      "posting_count": 496
+    },
+    {
+      "job_id": "398454096642776",
+      "title": "Web Developer",
+      "role": "Frontend Web Developer",
+      "company": "PNC Financial Services Group",
+      "location": "Ashgabat, Turkmenistan",
+      "experience": "2 to 12 Years",
+      "skills": [
+        "Angular",
+        "CSS",
+        "HTML",
+        "JavaScript",
+        "React",
+        "JavaScript Frontend frameworks (e.g.",
+        "Angular) User experience (UX)"
+      ],
+      "posting_count": 141
+    },
+    {
+      "job_id": "481640072963533",
+      "title": "Operations Manager",
+      "role": "Quality Control Manager",
+      "company": "United Services Automobile Assn.",
+      "location": "Macao, Macao SAR, China",
+      "experience": "0 to 12 Years",
+      "skills": [
+        "Perform Process Control In The Wearing Apparel Industry",
+        "Quality Assurance Procedures",
+        "Root Cause Analysis",
+        "Statistical Process Control"
+      ],
+      "posting_count": 131
+    },
+    {
+      "job_id": "688192671473044",
+      "title": "Network Engineer",
+      "role": "Wireless Network Engineer",
+      "company": "Hess",
+      "location": "Porto-Novo, Benin",
+      "experience": "4 to 11 Years",
+      "skills": [
+        "Think Creatively",
+        "Troubleshoot"
+      ],
+      "posting_count": 115
+    },
+    {
+      "job_id": "117057806156508",
+      "title": "Event Manager",
+      "role": "Conference Manager",
+      "company": "Cairn Energy",
+      "location": "Santiago, Chile",
+      "experience": "1 to 12 Years",
+      "skills": [
+        "Logistics"
+      ],
+      "posting_count": 126
+    },
+    {
+      "job_id": "116831420231957",
+      "title": "Software Tester",
+      "role": "Quality Assurance Analyst",
+      "company": "Adani Ports and Special Economic Zone",
+      "location": "Brussels, Belgium",
+      "experience": "4 to 12 Years",
+      "skills": [
+        "Quality Assurance Methodologies",
+        "Regression testing software",
+        "Testing software",
+        "manual"
+      ],
+      "posting_count": 338
+    },
+    {
+      "job_id": "1292168246729889",
+      "title": "Teacher",
+      "role": "Classroom Teacher",
+      "company": "FedEx",
+      "location": "George Town, Cayman Islands",
+      "experience": "3 to 15 Years",
+      "skills": [
+        "Pedagogy"
+      ],
+      "posting_count": 134
+    },
+    {
+      "job_id": "1498778686197107",
+      "title": "UX/UI Designer",
+      "role": "User Interface Designer",
+      "company": "Ryder System",
+      "location": "S o Tom, Sao Tome and Principe",
+      "experience": "2 to 8 Years",
+      "skills": [
+        "Adobe Photoshop",
+        "Design Principles",
+        "Graphic Design",
+        "Think Creatively",
+        "Typography"
+      ],
+      "posting_count": 532
+    },
+    {
+      "job_id": "1680293940995740",
+      "title": "UX/UI Designer",
+      "role": "Interaction Designer",
+      "company": "Zee Entertainment Enterprises",
+      "location": "Male, Maldives",
+      "experience": "2 to 9 Years",
+      "skills": [
+        "Communication",
+        "Design Principles",
+        "Psychology",
+        "Software Interaction Design",
+        "Think Creatively"
+      ],
+      "posting_count": 718
+    },
+    {
+      "job_id": "255627812588102",
+      "title": "Wedding Planner",
+      "role": "Wedding Consultant",
+      "company": "CSX",
+      "location": "Saint John's, Antigua and Barbuda",
+      "experience": "1 to 10 Years",
+      "skills": [],
+      "posting_count": 131
+    },
+    {
+      "job_id": "2696958764033354",
+      "title": "QA Analyst",
+      "role": "Performance Testing Specialist",
+      "company": "McDonald's",
+      "location": "Manama, Bahrain",
+      "experience": "3 to 10 Years",
+      "skills": [
+        "Quality Assurance"
+      ],
+      "posting_count": 129
+    },
+    {
+      "job_id": "1446194141960546",
+      "title": "Litigation Attorney",
+      "role": "Family Law Attorney",
+      "company": "TPG Telecom",
+      "location": "The City of Hamilton, Bermuda",
+      "experience": "4 to 12 Years",
+      "skills": [
+        "Family Law"
+      ],
+      "posting_count": 254
+    },
+    {
+      "job_id": "290761760113904",
+      "title": "Network Administrator",
+      "role": "Network Security Analyst",
+      "company": "EnLink Midstream",
+      "location": "Banjul, Gambia",
+      "experience": "1 to 8 Years",
+      "skills": [
+        "Communication"
+      ],
+      "posting_count": 211
+    },
+    {
+      "job_id": "1627539131873813",
+      "title": "Account Manager",
+      "role": "Sales Account Manager",
+      "company": "NGL Energy Partners",
+      "location": "Damascus, Syrian Arab Republic",
+      "experience": "1 to 9 Years",
+      "skills": [
+        "Sales Strategies"
+      ],
+      "posting_count": 243
+    },
+    {
+      "job_id": "2691974960988857",
+      "title": "Brand Manager",
+      "role": "Product Brand Manager",
+      "company": "Bayer AG",
+      "location": "Sanaa, Yemen",
+      "experience": "4 to 12 Years",
+      "skills": [],
+      "posting_count": 104
+    },
+    {
+      "job_id": "2823887164112482",
+      "title": "Social Worker",
+      "role": "School Social Worker",
+      "company": "Deere",
+      "location": "San Marino, San Marino",
+      "experience": "5 to 14 Years",
+      "skills": [
+        "Communication",
+        "Education Law"
+      ],
+      "posting_count": 128
+    },
+    {
+      "job_id": "76902098772934",
+      "title": "Social Media Coordinator",
+      "role": "Content Creator",
+      "company": "Mondelez International",
+      "location": "Papeete, French Polynesia",
+      "experience": "0 to 11 Years",
+      "skills": [
+        "Communication",
+        "Graphic Design",
+        "Media Planning",
+        "Social Media Management",
+        "Think Creatively",
+        "Content creation (e.g.",
+        "writing",
+        "editing",
+        "graphic design"
+      ],
+      "posting_count": 244
+    },
+    {
+      "job_id": "235216486127884",
+      "title": "Email Marketing Specialist",
+      "role": "Deliverability Analyst",
+      "company": "3M",
+      "location": "Seoul, North Korea",
+      "experience": "3 to 12 Years",
+      "skills": [
+        "Communication",
+        "Electronic Communication",
+        "Statistics",
+        "Troubleshoot",
+        "SPF"
+      ],
+      "posting_count": 138
+    },
+    {
+      "job_id": "407980927519454",
+      "title": "HR Generalist",
+      "role": "HR Coordinator",
+      "company": "KKR",
+      "location": "Kinshasa, Democratic Republic Of Congo",
+      "experience": "5 to 9 Years",
+      "skills": [
+        "Communication"
+      ],
+      "posting_count": 113
+    },
+    {
+      "job_id": "1524311163188117",
+      "title": "Nurse Practitioner",
+      "role": "Family Nurse Practitioner",
+      "company": "EasyJet",
+      "location": "Funafuti, Tuvalu",
+      "experience": "0 to 10 Years",
+      "skills": [
+        "Medicines",
+        "Paediatrics"
+      ],
+      "posting_count": 117
+    }
+  ],
+  "facets": {
+    "location": [
+      {
+        "value": "China",
+        "count": 6
+      },
+      {
+        "value": "St. Lucia",
+        "count": 6
+      },
+      {
+        "value": "Gambia",
+        "count": 5
+      },
+      {
+        "value": "Isle of Man",
+        "count": 4
+      },
+      {
+        "value": "Sao Tome and Principe",
+        "count": 4
+      },
+      {
+        "value": "Maldives",
+        "count": 4
+      },
+      {
+        "value": "Bahrain",
+        "count": 4
+      },
+      {
+        "value": "Bermuda",
+        "count": 4
+      },
+      {
+        "value": "Syrian Arab Republic",
+        "count": 4
+      },
+      {
+        "value": "San Marino",
+        "count": 4
+      },
+      {
+        "value": "Tuvalu",
+        "count": 4
+      },
+      {
+        "value": "Paraguay",
+        "count": 4
+      },
+      {
+        "value": "Libya",
+        "count": 4
+      },
+      {
+        "value": "Oman",
+        "count": 4
+      },
+      {
+        "value": "Ecuador",
+        "count": 4
+      },
+      {
+        "value": "Comoros",
+        "count": 4
+      },
+      {
+        "value": "Armenia",
+        "count": 4
+      },
+      {
+        "value": "South Africa",
+        "count": 4
+      },
+      {
+        "value": "Mauritius",
+        "count": 4
+      },
+      {
+        "value": "Fiji",
+        "count": 4
+      }
+    ],
+    "company": [
+      {
+        "value": "Bayer AG",
+        "count": 3
+      },
+      {
+        "value": "Mondelez International",
+        "count": 3
+      },
+      {
+        "value": "Otis Worldwide",
+        "count": 3
+      },
+      {
+        "value": "United Airlines Holdings",
+        "count": 3
+      },
+      {
+        "value": "Tenet Healthcare",
+        "count": 3
+      },
+      {
+        "value": "Auto-Owners Insurance",
+        "count": 3
+      },
+      {
+        "value": "AES",
+        "count": 3
+      },
+      {
+        "value": "Eversource Energy",
+        "count": 3
+      },
+      {
+        "value": "China Mobile",
+        "count": 3
+      },
+      {
+        "value": "Icahn Enterprises",
+        "count": 2
+      },
+      {
+        "value": "PNC Financial Services Group",
+        "count": 2
+      },
+      {
+        "value": "Hess",
+        "count": 2
+      },
+      {
+        "value": "Cairn Energy",
+        "count": 2
+      },
+      {
+        "value": "FedEx",
+        "count": 2
+      },
+      {
+        "value": "Ryder System",
+        "count": 2
+      },
+      {
+        "value": "McDonald's",
+        "count": 2
+      },
+      {
+        "value": "TPG Telecom",
+        "count": 2
+      },
+      {
+        "value": "NGL Energy Partners",
+        "count": 2
+      },
+      {
+        "value": "3M",
+        "count": 2
+      },
+      {
+        "value": "KKR",
+        "count": 2
+      }
+    ],
+    "role": [
+      {
+        "value": "Social Media Manager",
+        "count": 1
+      },
+      {
+        "value": "Frontend Web Developer",
+        "count": 1
+      },
+      {
+        "value": "Quality Control Manager",
+        "count": 1
+      },
+      {
+        "value": "Wireless Network Engineer",
+        "count": 1
+      },
+      {
+        "value": "Conference Manager",
+        "count": 1
+      },
+      {
+        "value": "Quality Assurance Analyst",
+        "count": 1
+      },
+      {
+        "value": "Classroom Teacher",
+        "count": 1
+      },
+      {
+        "value": "User Interface Designer",
+        "count": 1
+      },
+      {
+        "value": "Interaction Designer",
+        "count": 1
+      },
+      {
+        "value": "Wedding Consultant",
+        "count": 1
+      },
+      {
+        "value": "Performance Testing Specialist",
+        "count": 1
+      },
+      {
+        "value": "Family Law Attorney",
+        "count": 1
+      },
+      {
+        "value": "Network Security Analyst",
+        "count": 1
+      },
+      {
+        "value": "Sales Account Manager",
+        "count": 1
+      },
+      {
+        "value": "Product Brand Manager",
+        "count": 1
+      },
+      {
+        "value": "School Social Worker",
+        "count": 1
+      },
+      {
+        "value": "Content Creator",
+        "count": 1
+      },
+      {
+        "value": "Deliverability Analyst",
+        "count": 1
+      },
+      {
+        "value": "HR Coordinator",
+        "count": 1
+      },
+      {
+        "value": "Family Nurse Practitioner",
+        "count": 1
+      }
+    ]
+  }
+}

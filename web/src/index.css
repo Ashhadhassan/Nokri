@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `dark` class on <html> (set before paint in index.html). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use only these semantic names (bg-surface, text-muted,
+ * border-line, bg-brand, text-fit-strong, ...), never raw palette colours, so the
+ * two themes stay consistent. Values switch in the .dark block below.
+ */
+:root {
+  --bg: #f7f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f2f6;
+  --line: #e3e5ec;
+  --ink: #14161f;
+  --muted: #5d6376;
+  --brand: #4f46e5;
+  --brand-ink: #ffffff;
+  --brand-soft: #eceafd;
+  --focus: #6366f1;
+
+  /* Fit bands and skill states. Always paired with an icon or label, never colour alone. */
+  --fit-strong: #0f7a4a;
+  --fit-strong-soft: #def5e9;
+  --fit-good: #1d6fd1;
+  --fit-good-soft: #e1eefc;
+  --fit-partial: #a35c00;
+  --fit-partial-soft: #fdf0dc;
+  --fit-weak: #b4233a;
+  --fit-weak-soft: #fbe3e7;
+}
+
+.dark {
+  --bg: #0d0f14;
+  --surface: #151821;
+  --surface-2: #1c2030;
+  --line: #2a2f40;
+  --ink: #eceef5;
+  --muted: #9aa1b5;
+  --brand: #8b85ff;
+  --brand-ink: #0d0f14;
+  --brand-soft: #25234a;
+  --focus: #a5a1ff;
+
+  --fit-strong: #4fd197;
+  --fit-strong-soft: #10301f;
+  --fit-good: #6aaefc;
+  --fit-good-soft: #112640;
+  --fit-partial: #f0b35a;
+  --fit-partial-soft: #35260d;
+  --fit-weak: #ff8597;
+  --fit-weak-soft: #3c1219;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-focus: var(--focus);
+  --color-fit-strong: var(--fit-strong);
+  --color-fit-strong-soft: var(--fit-strong-soft);
+  --color-fit-good: var(--fit-good);
+  --color-fit-good-soft: var(--fit-good-soft);
+  --color-fit-partial: var(--fit-partial);
+  --color-fit-partial-soft: var(--fit-partial-soft);
+  --color-fit-weak: var(--fit-weak);
+  --color-fit-weak-soft: var(--fit-weak-soft);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

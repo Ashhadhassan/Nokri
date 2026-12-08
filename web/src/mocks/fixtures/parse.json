@@ -1,0 +1,29 @@
+{
+  "resume_id": "custom",
+  "category": "Pasted",
+  "raw_text": "Jordan Okafor-Reyes Senior Backend Engineer Lakeview City | (555) 010-4821 | jordan.reyes@example.com SUMMARY Backend engineer with 7 years of experience designing and running REST APIs and data-heavy services in Python. Comfortable owning a service end to end, from schema design to deployment and on-call. SKILLS Python, Django, FastAPI, Flask, REST APIs, PostgreSQL, Redis, SQL, Docker, Kubernetes, Amazon Web Services, Terraform, Git, Linux, CI/CD, Microservices, Celery, RabbitMQ, Unit Testing, Agile EXPERIENCE Senior Backend Engineer, Brightwater Logistics (fictional), 2021 - present - Designed a FastAPI order-tracking service handling 2,000 requests per second. - Moved 14 services from virtual machines to Docker and Kubernetes on AWS. - Cut PostgreSQL query latency by 60% with indexing and query rewrites. - Introduced Terraform modules and a CI/CD pipeline used by four teams. Backend Engineer, Pinecrest Health Software (fictional), 2017 - 2021 - Built Django REST APIs for appointment scheduling used by 300 clinics. - Added Redis caching and Celery background jobs for report generation. - Mentored three junior engineers and led code reviews. EDUCATION B.Sc. Computer Science, Northfield Institute of Technology (fictional), 2017",
+  "skills": [
+    "Agile",
+    "Amazon Web Services",
+    "CI/CD",
+    "Computer Science",
+    "Django",
+    "Docker",
+    "FastAPI",
+    "Flask",
+    "Git",
+    "Kubernetes",
+    "Linux",
+    "Logistics",
+    "PostgreSQL",
+    "Python",
+    "REST APIs",
+    "RabbitMQ",
+    "Redis",
+    "SQL",
+    "Web Services"
+  ],
+  "experience_years": 7.0,
+  "education_level": null,
+  "split": "train"
+}
