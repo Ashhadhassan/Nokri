@@ -45,7 +45,7 @@ export function AppShell() {
                 }
               >
                 <Icon className="size-4" aria-hidden />
-                <span className="hidden sm:inline">{label}</span>
+                <span className="sr-only sm:not-sr-only">{label}</span>
                 {to === '/shortlist' && shortlisted > 0 && (
                   <span className="rounded-full bg-brand px-1.5 text-[11px] font-semibold leading-4 text-brand-ink" aria-label={`${shortlisted} saved`}>
                     {shortlisted}
@@ -66,7 +66,7 @@ export function AppShell() {
               className="ml-1 flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2"
             >
               <UserRound className="size-4" aria-hidden />
-              <span className="hidden sm:inline">{hasProfile ? 'Profile' : 'Add resume'}</span>
+              <span className="sr-only sm:not-sr-only">{hasProfile ? 'Profile' : 'Add resume'}</span>
             </NavLink>
           </div>
         </div>
