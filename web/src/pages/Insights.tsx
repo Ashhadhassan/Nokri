@@ -1,12 +1,11 @@
 import { PageHeader } from '../components/layout/PageHeader'
-import { EmptyState } from '../components/ui'
+import { InsightsView } from '../features/insights/InsightsView'
 
-/** Owned by v2 Track D. Placeholder from Phase 0. */
 export default function InsightsPage() {
   return (
     <>
-      <PageHeader title="Insights" />
-      <EmptyState title="Coming soon">Skill-gap roadmap and what-if simulator.</EmptyState>
+      <PageHeader title="Insights" subtitle="What to learn next, and what it would do for your matches." />
+      <InsightsView />
     </>
   )
 }
