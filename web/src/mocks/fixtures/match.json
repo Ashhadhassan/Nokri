@@ -1,0 +1,41 @@
+{
+  "score": 63.2,
+  "matched_skills": [
+    "Amazon Web Services",
+    "CI/CD",
+    "Django",
+    "Docker",
+    "FastAPI",
+    "Kubernetes",
+    "PostgreSQL",
+    "Python",
+    "REST APIs",
+    "Redis",
+    "SQL",
+    "Web Services"
+  ],
+  "missing_skills": [
+    "Apache Kafka",
+    "Go",
+    "GraphQL"
+  ],
+  "explanation": "Strong skill fit (80% of 15 skills). Shows Amazon Web Services, CI/CD, Django, Docker. To close the gap, build or highlight: Apache Kafka, Go, GraphQL.",
+  "title": "Backend Engineer",
+  "company": "",
+  "fit": {
+    "fit_band": "good",
+    "percentile": 88.0,
+    "components": {
+      "skill_coverage": 0.8,
+      "text_similarity": 0.832,
+      "experience_fit": 1.0,
+      "title_similarity": 0.86
+    },
+    "experience": {
+      "required_min": 3.0,
+      "required_max": 8.0,
+      "candidate_years": 7.0,
+      "status": "meets"
+    }
+  }
+}

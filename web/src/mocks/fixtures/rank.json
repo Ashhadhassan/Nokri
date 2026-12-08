@@ -1,0 +1,776 @@
+{
+  "engine": "lgbm",
+  "total_indexed": 337,
+  "returned_count": 20,
+  "jobs": [
+    {
+      "rank": 1,
+      "job_id": "161230026511942",
+      "title": "Software Engineer",
+      "company": "China Mobile",
+      "location": "San Jose, Costa Rica",
+      "score": 67.8,
+      "matched_skills": [
+        "Amazon Web Services",
+        "CI/CD",
+        "Docker",
+        "Kubernetes",
+        "Python",
+        "Web Services"
+      ],
+      "missing_skills": [
+        "Ansible",
+        "Bash",
+        "DevOps",
+        "Google",
+        "Google Cloud Platform",
+        "Microsoft Azure",
+        "Solve Ict System Problems"
+      ],
+      "explanation": "Partial skill fit (46% of 13 skills). Shows Amazon Web Services, CI/CD, Docker, Kubernetes. To close the gap, build or highlight: Ansible, Bash, DevOps.",
+      "posting_count": 242,
+      "role": "DevOps Engineer",
+      "experience": "3 to 10 Years",
+      "fit": {
+        "fit_band": "strong",
+        "percentile": 98.0,
+        "components": {
+          "skill_coverage": 0.462,
+          "text_similarity": 0.878,
+          "experience_fit": 1.0,
+          "title_similarity": 0.48
+        },
+        "experience": {
+          "required_min": 3.0,
+          "required_max": 10.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 2,
+      "job_id": "2808730603865187",
+      "title": "Software Engineer",
+      "company": "Oil Search",
+      "location": "Tegucigalpa, Honduras",
+      "score": 66.49,
+      "matched_skills": [
+        "Django",
+        "Python",
+        "SQL"
+      ],
+      "missing_skills": [
+        "Apply Information Security Policies",
+        "Computer Programming",
+        "Data Storage",
+        "Database",
+        "Java (Computer Programming)",
+        "Logic",
+        "NoSQL",
+        "Node.js",
+        "Programming languages",
+        "Ruby"
+      ],
+      "explanation": "Weak skill fit (23% of 13 skills). Shows Django, Python, SQL. To close the gap, build or highlight: Apply Information Security Policies, Computer Programming, Data Storage.",
+      "posting_count": 374,
+      "role": "Backend Developer",
+      "experience": "2 to 14 Years",
+      "fit": {
+        "fit_band": "strong",
+        "percentile": 93.5,
+        "components": {
+          "skill_coverage": 0.231,
+          "text_similarity": 0.865,
+          "experience_fit": 1.0,
+          "title_similarity": 0.23
+        },
+        "experience": {
+          "required_min": 2.0,
+          "required_max": 14.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 3,
+      "job_id": "1536525374644040",
+      "title": "Java Developer",
+      "company": "Exelon",
+      "location": "London, UK",
+      "score": 59.43,
+      "matched_skills": [
+        "Git",
+        "REST APIs"
+      ],
+      "missing_skills": [
+        "Computer Programming",
+        "Database",
+        "Java (Computer Programming)",
+        "Logic"
+      ],
+      "explanation": "Weak skill fit (33% of 6 skills). Shows Git, REST APIs. To close the gap, build or highlight: Computer Programming, Database, Java (Computer Programming).",
+      "posting_count": 116,
+      "role": "Java Backend Developer",
+      "experience": "0 to 12 Years",
+      "fit": {
+        "fit_band": "good",
+        "percentile": 89.0,
+        "components": {
+          "skill_coverage": 0.333,
+          "text_similarity": 0.794,
+          "experience_fit": 1.0,
+          "title_similarity": 0.77
+        },
+        "experience": {
+          "required_min": 0.0,
+          "required_max": 12.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 4,
+      "job_id": "2186900534995749",
+      "title": "Web Developer",
+      "company": "AGCO",
+      "location": "Castries, St. Lucia",
+      "score": 55.57,
+      "matched_skills": [
+        "Python",
+        "REST APIs",
+        "SQL"
+      ],
+      "missing_skills": [
+        "Data Storage",
+        "Database",
+        "Logic",
+        "MongoDB",
+        "Node.js"
+      ],
+      "explanation": "Weak skill fit (38% of 8 skills). Shows Python, REST APIs, SQL. To close the gap, build or highlight: Data Storage, Database, Logic.",
+      "posting_count": 115,
+      "role": "Backend Web Developer",
+      "experience": "3 to 14 Years",
+      "fit": {
+        "fit_band": "good",
+        "percentile": 84.5,
+        "components": {
+          "skill_coverage": 0.375,
+          "text_similarity": 0.756,
+          "experience_fit": 1.0,
+          "title_similarity": 0.27
+        },
+        "experience": {
+          "required_min": 3.0,
+          "required_max": 14.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 5,
+      "job_id": "2276733529605345",
+      "title": "Software Architect",
+      "company": "DCP Midstream",
+      "location": "Suva, Fiji",
+      "score": 53.86,
+      "matched_skills": [
+        "Amazon Web Services",
+        "Docker",
+        "Kubernetes",
+        "Web Services"
+      ],
+      "missing_skills": [
+        "Cloud Security And Compliance",
+        "Cloud Technologies",
+        "Microsoft Azure"
+      ],
+      "explanation": "Partial skill fit (57% of 7 skills). Shows Amazon Web Services, Docker, Kubernetes, Web Services. To close the gap, build or highlight: Cloud Security And Compliance, Cloud Technologies, Microsoft Azure.",
+      "posting_count": 112,
+      "role": "Cloud Architect",
+      "experience": "2 to 10 Years",
+      "fit": {
+        "fit_band": "good",
+        "percentile": 80.0,
+        "components": {
+          "skill_coverage": 0.571,
+          "text_similarity": 0.739,
+          "experience_fit": 1.0,
+          "title_similarity": 0.61
+        },
+        "experience": {
+          "required_min": 2.0,
+          "required_max": 10.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 6,
+      "job_id": "1610592842191022",
+      "title": "Software Engineer",
+      "company": "Tencent Music Entertainment Group",
+      "location": "Freetown, Sierra Leone",
+      "score": 45.71,
+      "matched_skills": [
+        "Git"
+      ],
+      "missing_skills": [
+        "Angular",
+        "CSS",
+        "Collaborate With Designers",
+        "HTML",
+        "JavaScript",
+        "Optimization software",
+        "React",
+        "Vue.js"
+      ],
+      "explanation": "Weak skill fit (11% of 9 skills). Shows Git. To close the gap, build or highlight: Angular, CSS, Collaborate With Designers.",
+      "posting_count": 354,
+      "role": "Frontend Developer",
+      "experience": "4 to 13 Years",
+      "fit": {
+        "fit_band": "good",
+        "percentile": 75.5,
+        "components": {
+          "skill_coverage": 0.111,
+          "text_similarity": 0.657,
+          "experience_fit": 1.0,
+          "title_similarity": 0.84
+        },
+        "experience": {
+          "required_min": 4.0,
+          "required_max": 13.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 7,
+      "job_id": "2086601866863652",
+      "title": "Back-End Developer",
+      "company": "Whitehaven Coal",
+      "location": "Tbilisi, Georgia",
+      "score": 45.5,
+      "matched_skills": [
+        "REST APIs"
+      ],
+      "missing_skills": [],
+      "explanation": "All 1 detected skills are covered, including REST APIs.",
+      "posting_count": 113,
+      "role": "API Developer",
+      "experience": "5 to 12 Years",
+      "fit": {
+        "fit_band": "good",
+        "percentile": 71.0,
+        "components": {
+          "skill_coverage": 1.0,
+          "text_similarity": 0.655,
+          "experience_fit": 1.0,
+          "title_similarity": 0.35
+        },
+        "experience": {
+          "required_min": 5.0,
+          "required_max": 12.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 8,
+      "job_id": "2196143094425783",
+      "title": "Web Developer",
+      "company": "CDW",
+      "location": "Male, Maldives",
+      "score": 45.4,
+      "matched_skills": [],
+      "missing_skills": [
+        "Database"
+      ],
+      "explanation": "No required skills found in the resume. Missing: Database.",
+      "posting_count": 121,
+      "role": "Full-Stack Developer",
+      "experience": "4 to 9 Years",
+      "fit": {
+        "fit_band": "partial",
+        "percentile": 66.5,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.654,
+          "experience_fit": 1.0,
+          "title_similarity": 0.26
+        },
+        "experience": {
+          "required_min": 4.0,
+          "required_max": 9.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 9,
+      "job_id": "1662109777348888",
+      "title": "Systems Engineer",
+      "company": "Fidelity Investments, Inc.",
+      "location": "Dakar, Senegal",
+      "score": 42.51,
+      "matched_skills": [
+        "Amazon Web Services",
+        "Web Services"
+      ],
+      "missing_skills": [
+        "Assume Responsibility",
+        "Cloud Technologies",
+        "DevOps",
+        "Google Cloud Platform",
+        "Implement Ict Recovery System",
+        "Microsoft Azure"
+      ],
+      "explanation": "Weak skill fit (25% of 8 skills). Shows Amazon Web Services, Web Services. To close the gap, build or highlight: Assume Responsibility, Cloud Technologies, DevOps.",
+      "posting_count": 133,
+      "role": "Cloud Systems Engineer",
+      "experience": "4 to 9 Years",
+      "fit": {
+        "fit_band": "partial",
+        "percentile": 62.0,
+        "components": {
+          "skill_coverage": 0.25,
+          "text_similarity": 0.625,
+          "experience_fit": 1.0,
+          "title_similarity": 0.49
+        },
+        "experience": {
+          "required_min": 4.0,
+          "required_max": 9.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 10,
+      "job_id": "2447681687654738",
+      "title": "Data Engineer",
+      "company": "Fidelity Investments, Inc.",
+      "location": "Quito, Ecuador",
+      "score": 41.16,
+      "matched_skills": [],
+      "missing_skills": [
+        "Apache Spark",
+        "Data Storage",
+        "Digital Data Processing",
+        "Distributed Computing",
+        "Hadoop",
+        "Statistics"
+      ],
+      "explanation": "No required skills found in the resume. Missing: Apache Spark, Data Storage, Digital Data Processing, Distributed Computing.",
+      "posting_count": 123,
+      "role": "Big Data Engineer",
+      "experience": "2 to 12 Years",
+      "fit": {
+        "fit_band": "partial",
+        "percentile": 57.5,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.612,
+          "experience_fit": 1.0,
+          "title_similarity": 0.37
+        },
+        "experience": {
+          "required_min": 2.0,
+          "required_max": 12.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 11,
+      "job_id": "2782181833230607",
+      "title": "Database Developer",
+      "company": "Intercontinental Exchange",
+      "location": "Castries, St. Lucia",
+      "score": 41.16,
+      "matched_skills": [],
+      "missing_skills": [
+        "Data Models",
+        "Database",
+        "Manage Findable Accessible Interoperable And Reusable Data",
+        "MongoDB",
+        "NoSQL"
+      ],
+      "explanation": "No required skills found in the resume. Missing: Data Models, Database, Manage Findable Accessible Interoperable And Reusable Data, MongoDB.",
+      "posting_count": 117,
+      "role": "NoSQL Database Engineer",
+      "experience": "2 to 12 Years",
+      "fit": {
+        "fit_band": "partial",
+        "percentile": 53.0,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.612,
+          "experience_fit": 1.0,
+          "title_similarity": 0.59
+        },
+        "experience": {
+          "required_min": 2.0,
+          "required_max": 12.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 12,
+      "job_id": "1766875174350447",
+      "title": "Back-End Developer",
+      "company": "Glenmark Pharmaceuticals",
+      "location": "Lusaka, Zambia",
+      "score": 41.16,
+      "matched_skills": [
+        "Python"
+      ],
+      "missing_skills": [
+        "Computer Programming",
+        "Database",
+        "Digital Data Processing",
+        "Java (Computer Programming)",
+        "Logic",
+        "Programming languages"
+      ],
+      "explanation": "Weak skill fit (14% of 7 skills). Shows Python. To close the gap, build or highlight: Computer Programming, Database, Digital Data Processing.",
+      "posting_count": 117,
+      "role": "Server Developer",
+      "experience": "1 to 15 Years",
+      "fit": {
+        "fit_band": "partial",
+        "percentile": 48.5,
+        "components": {
+          "skill_coverage": 0.143,
+          "text_similarity": 0.612,
+          "experience_fit": 1.0,
+          "title_similarity": 0.24
+        },
+        "experience": {
+          "required_min": 1.0,
+          "required_max": 15.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 13,
+      "job_id": "1378095303036012",
+      "title": "Software Developer",
+      "company": "Starbucks",
+      "location": "Mogadishu, Somalia",
+      "score": 38.75,
+      "matched_skills": [
+        "Web Services"
+      ],
+      "missing_skills": [
+        "Android (Mobile Operating Systems)",
+        "Computer Programming",
+        "Design Principles",
+        "Ios",
+        "Java (Computer Programming)",
+        "Kotlin",
+        "React",
+        "React Native",
+        "Swift",
+        "Troubleshooting software"
+      ],
+      "explanation": "Weak skill fit (9% of 11 skills). Shows Web Services. To close the gap, build or highlight: Android (Mobile Operating Systems), Computer Programming, Design Principles.",
+      "posting_count": 118,
+      "role": "Mobile App Developer",
+      "experience": "0 to 11 Years",
+      "fit": {
+        "fit_band": "partial",
+        "percentile": 44.0,
+        "components": {
+          "skill_coverage": 0.091,
+          "text_similarity": 0.588,
+          "experience_fit": 1.0,
+          "title_similarity": 0.6
+        },
+        "experience": {
+          "required_min": 0.0,
+          "required_max": 11.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 14,
+      "job_id": "2853459439973158",
+      "title": "Data Engineer",
+      "company": "Equitable Holdings",
+      "location": "London, UK",
+      "score": 38.6,
+      "matched_skills": [],
+      "missing_skills": [
+        "Apply Information Security Policies",
+        "Architectural Design",
+        "Data Models",
+        "Database",
+        "Database management systems",
+        "Information Architecture",
+        "Information Structure"
+      ],
+      "explanation": "No required skills found in the resume. Missing: Apply Information Security Policies, Architectural Design, Data Models, Database.",
+      "posting_count": 109,
+      "role": "Data Architect",
+      "experience": "0 to 9 Years",
+      "fit": {
+        "fit_band": "weak",
+        "percentile": 39.5,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.586,
+          "experience_fit": 1.0,
+          "title_similarity": 0.86
+        },
+        "experience": {
+          "required_min": 0.0,
+          "required_max": 9.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 15,
+      "job_id": "1459743010192052",
+      "title": "Front-End Engineer",
+      "company": "SF Express",
+      "location": "Oslo, Norway",
+      "score": 38.6,
+      "matched_skills": [],
+      "missing_skills": [
+        "AJAX",
+        "Angular",
+        "JavaScript",
+        "React"
+      ],
+      "explanation": "No required skills found in the resume. Missing: AJAX, Angular, JavaScript, React.",
+      "posting_count": 127,
+      "role": "JavaScript Developer",
+      "experience": "2 to 10 Years",
+      "fit": {
+        "fit_band": "weak",
+        "percentile": 35.0,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.586,
+          "experience_fit": 1.0,
+          "title_similarity": 0.64
+        },
+        "experience": {
+          "required_min": 2.0,
+          "required_max": 10.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 16,
+      "job_id": "1140429647542292",
+      "title": "Data Scientist",
+      "company": "Victrex",
+      "location": "Hagatna, Guam",
+      "score": 38.6,
+      "matched_skills": [
+        "Python"
+      ],
+      "missing_skills": [
+        "Algorithms",
+        "Deep Learning",
+        "Machine Learning",
+        "Similitude",
+        "Statistics"
+      ],
+      "explanation": "Weak skill fit (17% of 6 skills). Shows Python. To close the gap, build or highlight: Algorithms, Deep Learning, Machine Learning.",
+      "posting_count": 104,
+      "role": "Machine Learning Engineer",
+      "experience": "4 to 9 Years",
+      "fit": {
+        "fit_band": "weak",
+        "percentile": 30.5,
+        "components": {
+          "skill_coverage": 0.167,
+          "text_similarity": 0.586,
+          "experience_fit": 1.0,
+          "title_similarity": 0.61
+        },
+        "experience": {
+          "required_min": 4.0,
+          "required_max": 9.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 17,
+      "job_id": "398454096642776",
+      "title": "Web Developer",
+      "company": "PNC Financial Services Group",
+      "location": "Ashgabat, Turkmenistan",
+      "score": 38.1,
+      "matched_skills": [],
+      "missing_skills": [
+        "Angular",
+        "CSS",
+        "Collaborate With Designers",
+        "HTML",
+        "JavaScript",
+        "React"
+      ],
+      "explanation": "No required skills found in the resume. Missing: Angular, CSS, Collaborate With Designers, HTML.",
+      "posting_count": 141,
+      "role": "Frontend Web Developer",
+      "experience": "2 to 12 Years",
+      "fit": {
+        "fit_band": "weak",
+        "percentile": 26.0,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.581,
+          "experience_fit": 1.0,
+          "title_similarity": 0.24
+        },
+        "experience": {
+          "required_min": 2.0,
+          "required_max": 12.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 18,
+      "job_id": "1225535036606351",
+      "title": "Java Developer",
+      "company": "Go-Ahead Group",
+      "location": "Dili, Timor-Leste",
+      "score": 36.61,
+      "matched_skills": [],
+      "missing_skills": [
+        "Computer Programming",
+        "Debugging software",
+        "Java (Computer Programming)",
+        "Software Anomalies",
+        "Spring Boot"
+      ],
+      "explanation": "No required skills found in the resume. Missing: Computer Programming, Debugging software, Java (Computer Programming), Software Anomalies.",
+      "posting_count": 103,
+      "role": "Java Software Engineer",
+      "experience": "1 to 9 Years",
+      "fit": {
+        "fit_band": "weak",
+        "percentile": 21.5,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.566,
+          "experience_fit": 1.0,
+          "title_similarity": 0.61
+        },
+        "experience": {
+          "required_min": 1.0,
+          "required_max": 9.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 19,
+      "job_id": "2597584253329549",
+      "title": "Data Scientist",
+      "company": "Shriram Transport Finance Company",
+      "location": "Douglas, Isle of Man",
+      "score": 36.61,
+      "matched_skills": [],
+      "missing_skills": [
+        "Apache Spark",
+        "Data Extraction, Transformation And Loading Tools",
+        "Database",
+        "Hadoop",
+        "Statistics"
+      ],
+      "explanation": "No required skills found in the resume. Missing: Apache Spark, Data Extraction, Transformation And Loading Tools, Database, Hadoop.",
+      "posting_count": 103,
+      "role": "Data Engineer",
+      "experience": "4 to 10 Years",
+      "fit": {
+        "fit_band": "weak",
+        "percentile": 17.0,
+        "components": {
+          "skill_coverage": 0.0,
+          "text_similarity": 0.566,
+          "experience_fit": 1.0,
+          "title_similarity": 0.23
+        },
+        "experience": {
+          "required_min": 4.0,
+          "required_max": 10.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    },
+    {
+      "rank": 20,
+      "job_id": "2149397187330318",
+      "title": "Data Analyst",
+      "company": "AES",
+      "location": "Suva, Fiji",
+      "score": 34.22,
+      "matched_skills": [
+        "Python"
+      ],
+      "missing_skills": [
+        "Algorithms",
+        "Apache Spark",
+        "Develop Predictive Models",
+        "Hadoop",
+        "Machine Learning",
+        "PyTorch",
+        "Scikit-Learn",
+        "Statistics",
+        "TensorFlow"
+      ],
+      "explanation": "Weak skill fit (10% of 10 skills). Shows Python. To close the gap, build or highlight: Algorithms, Apache Spark, Develop Predictive Models.",
+      "posting_count": 256,
+      "role": "Data Scientist",
+      "experience": "5 to 8 Years",
+      "fit": {
+        "fit_band": "weak",
+        "percentile": 12.5,
+        "components": {
+          "skill_coverage": 0.1,
+          "text_similarity": 0.542,
+          "experience_fit": 1.0,
+          "title_similarity": 0.35
+        },
+        "experience": {
+          "required_min": 5.0,
+          "required_max": 8.0,
+          "candidate_years": 7.0,
+          "status": "meets"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,2058 @@
+{
+  "components": {
+    "schemas": {
+      "AdminStats": {
+        "properties": {
+          "benchmarks": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contents of docs/benchmark_results.json when present",
+            "title": "Benchmarks"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Engines",
+            "type": "array"
+          },
+          "feedback_by_engine": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EngineFeedback"
+            },
+            "title": "Feedback By Engine",
+            "type": "object"
+          },
+          "feedback_last_7d": {
+            "description": "value = ISO date, count = rows",
+            "items": {
+              "$ref": "#/components/schemas/FacetCount"
+            },
+            "title": "Feedback Last 7D",
+            "type": "array"
+          },
+          "feedback_total": {
+            "title": "Feedback Total",
+            "type": "integer"
+          },
+          "rank_cache_hits": {
+            "default": 0,
+            "title": "Rank Cache Hits",
+            "type": "integer"
+          },
+          "rank_cache_misses": {
+            "default": 0,
+            "title": "Rank Cache Misses",
+            "type": "integer"
+          },
+          "requests_total": {
+            "default": 0,
+            "title": "Requests Total",
+            "type": "integer"
+          },
+          "thumbs_up_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbs Up Rate"
+          },
+          "total_jobs_indexed": {
+            "default": 0,
+            "title": "Total Jobs Indexed",
+            "type": "integer"
+          },
+          "uptime_s": {
+            "default": 0,
+            "title": "Uptime S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "feedback_total"
+        ],
+        "title": "AdminStats",
+        "type": "object"
+      },
+      "Body_parse_resume_parse_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "Body_parse_resume_parse_post",
+        "type": "object"
+      },
+      "EngineFeedback": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "up_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up Rate"
+          }
+        },
+        "required": [
+          "total"
+        ],
+        "title": "EngineFeedback",
+        "type": "object"
+      },
+      "EnginesResponse": {
+        "properties": {
+          "available": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available",
+            "type": "array"
+          },
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "unavailable": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Unavailable",
+            "type": "object"
+          }
+        },
+        "required": [
+          "default",
+          "available",
+          "unavailable"
+        ],
+        "title": "EnginesResponse",
+        "type": "object"
+      },
+      "ExperienceFit": {
+        "properties": {
+          "candidate_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Years"
+          },
+          "required_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Max"
+          },
+          "required_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parsed from the job, e.g. '5 to 15 Years' -> 5",
+            "title": "Required Min"
+          },
+          "status": {
+            "default": "unknown",
+            "enum": [
+              "meets",
+              "below",
+              "above",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "ExperienceFit",
+        "type": "object"
+      },
+      "FacetCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "FacetCount",
+        "type": "object"
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tfidf",
+                  "faiss",
+                  "lgbm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "job_id": {
+            "maxLength": 100,
+            "title": "Job Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "resume_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "anonymous",
+            "title": "Resume Id"
+          },
+          "thumbs_up": {
+            "title": "Thumbs Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id",
+          "thumbs_up"
+        ],
+        "title": "FeedbackRequest",
+        "type": "object"
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "status": {
+            "default": "recorded",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "FeedbackResponse",
+        "type": "object"
+      },
+      "FitInfo": {
+        "description": "Calibrated view of a raw score, comparable across engines.",
+        "properties": {
+          "components": {
+            "$ref": "#/components/schemas/ScoreComponents"
+          },
+          "experience": {
+            "$ref": "#/components/schemas/ExperienceFit"
+          },
+          "fit_band": {
+            "enum": [
+              "strong",
+              "good",
+              "partial",
+              "weak"
+            ],
+            "title": "Fit Band",
+            "type": "string"
+          },
+          "percentile": {
+            "description": "Score percentile within this engine's score distribution",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percentile",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fit_band",
+          "percentile",
+          "components"
+        ],
+        "title": "FitInfo",
+        "type": "object"
+      },
+      "GapRequest": {
+        "properties": {
+          "experience_years": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tfidf",
+                  "faiss",
+                  "lgbm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "resume_text": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Resume Text",
+            "type": "string"
+          },
+          "skills_override": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replaces the skills extracted from the resume when set",
+            "title": "Skills Override"
+          },
+          "top_n": {
+            "default": 25,
+            "description": "How many top-ranked jobs to analyse",
+            "maximum": 50.0,
+            "minimum": 5.0,
+            "title": "Top N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resume_text"
+        ],
+        "title": "GapRequest",
+        "type": "object"
+      },
+      "GapResponse": {
+        "properties": {
+          "analyzed_jobs": {
+            "title": "Analyzed Jobs",
+            "type": "integer"
+          },
+          "current_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Current Skills",
+            "type": "array"
+          },
+          "gaps": {
+            "description": "Sorted by unlocks, then job_count",
+            "items": {
+              "$ref": "#/components/schemas/SkillGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "analyzed_jobs",
+          "current_skills",
+          "gaps"
+        ],
+        "title": "GapResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "backends": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Which implementation serves feedback, rate limits and cache.",
+            "title": "Backends",
+            "type": "object"
+          },
+          "default_engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Engine"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Engines",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "loading"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_jobs_indexed": {
+            "title": "Total Jobs Indexed",
+            "type": "integer"
+          },
+          "unavailable_engines": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Unavailable Engines",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "engines",
+          "total_jobs_indexed",
+          "version"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "JobDetail": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As written in the posting, e.g. '5 to 15 Years'",
+            "title": "Experience"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "posting_count": {
+            "default": 1,
+            "title": "Posting Count",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "skill_spans": {
+            "items": {
+              "$ref": "#/components/schemas/SkillSpan"
+            },
+            "title": "Skill Spans",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "title",
+          "description"
+        ],
+        "title": "JobDetail",
+        "type": "object"
+      },
+      "JobSearchResponse": {
+        "properties": {
+          "facets": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/FacetCount"
+              },
+              "type": "array"
+            },
+            "description": "Keys: location, company, role. Top 20 values each, for the filter panel",
+            "title": "Facets",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JobSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "page_size",
+          "items"
+        ],
+        "title": "JobSearchResponse",
+        "type": "object"
+      },
+      "JobSummary": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As written in the posting, e.g. '5 to 15 Years'",
+            "title": "Experience"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "posting_count": {
+            "default": 1,
+            "title": "Posting Count",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "title"
+        ],
+        "title": "JobSummary",
+        "type": "object"
+      },
+      "MatchRequest": {
+        "properties": {
+          "experience_years": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
+          "job_description": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Job Description",
+            "type": "string"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Target Job",
+            "title": "Job Title"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tfidf",
+                  "faiss",
+                  "lgbm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Engine: tfidf, faiss or lgbm. Omit for the default.",
+            "title": "Model"
+          },
+          "resume_text": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Resume Text",
+            "type": "string"
+          },
+          "skills_override": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replaces the skills extracted from the resume when set",
+            "title": "Skills Override"
+          }
+        },
+        "required": [
+          "resume_text",
+          "job_description"
+        ],
+        "title": "MatchRequest",
+        "type": "object"
+      },
+      "MatchResult": {
+        "description": "Output schema for a 1-to-1 resume against job match.",
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "explanation": {
+            "description": "Explainable justification of the match",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "v2: calibrated band, percentile and score breakdown"
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Skills",
+            "type": "array"
+          },
+          "missing_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Skills",
+            "type": "array"
+          },
+          "score": {
+            "description": "Match score from 0 to 100",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "score",
+          "explanation"
+        ],
+        "title": "MatchResult",
+        "type": "object"
+      },
+      "ParsedResume": {
+        "description": "Schema for a parsed and sanitized resume.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "General",
+            "title": "Category"
+          },
+          "education_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Education Level"
+          },
+          "experience_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
+          "raw_text": {
+            "title": "Raw Text",
+            "type": "string"
+          },
+          "resume_id": {
+            "title": "Resume Id",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "train",
+            "title": "Split"
+          }
+        },
+        "required": [
+          "resume_id",
+          "raw_text"
+        ],
+        "title": "ParsedResume",
+        "type": "object"
+      },
+      "RankFilters": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "min_fit_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "strong",
+                  "good",
+                  "partial",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "v2: drop jobs below this band",
+            "title": "Min Fit Band"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "RankFilters",
+        "type": "object"
+      },
+      "RankRequest": {
+        "properties": {
+          "experience_years": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RankFilters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tfidf",
+                  "faiss",
+                  "lgbm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "resume_text": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Resume Text",
+            "type": "string"
+          },
+          "skills_override": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replaces the skills extracted from the resume when set",
+            "title": "Skills Override"
+          },
+          "top_k": {
+            "default": 10,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resume_text"
+        ],
+        "title": "RankRequest",
+        "type": "object"
+      },
+      "RankResponse": {
+        "properties": {
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/RankedJobItem"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "returned_count": {
+            "title": "Returned Count",
+            "type": "integer"
+          },
+          "total_indexed": {
+            "title": "Total Indexed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "engine",
+          "total_indexed",
+          "returned_count",
+          "jobs"
+        ],
+        "title": "RankResponse",
+        "type": "object"
+      },
+      "RankedJobItem": {
+        "description": "Schema for a single job inside top-K ranked results.",
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Unknown",
+            "title": "Company"
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As written in the posting, e.g. '5 to 15 Years'",
+            "title": "Experience"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "v2: calibrated band, percentile and score breakdown"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Remote",
+            "title": "Location"
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Skills",
+            "type": "array"
+          },
+          "missing_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Skills",
+            "type": "array"
+          },
+          "posting_count": {
+            "default": 1,
+            "description": "How many postings share this exact job text",
+            "title": "Posting Count",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "job_id",
+          "title",
+          "score",
+          "explanation"
+        ],
+        "title": "RankedJobItem",
+        "type": "object"
+      },
+      "ReviewCheck": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "description": "Stable id, e.g. 'has_contact', 'quantified_achievements', 'length'",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "warn",
+              "fail"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "title",
+          "detail"
+        ],
+        "title": "ReviewCheck",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "resume_text": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Resume Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resume_text"
+        ],
+        "title": "ReviewRequest",
+        "type": "object"
+      },
+      "ReviewResponse": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "checks"
+        ],
+        "title": "ReviewResponse",
+        "type": "object"
+      },
+      "ScoreComponents": {
+        "description": "Why a job scored what it did. Every value is 0..1; None when it can't be computed.",
+        "properties": {
+          "experience_fit": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 = meets the required years",
+            "title": "Experience Fit"
+          },
+          "skill_coverage": {
+            "description": "Share of the job's skills found in the resume",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Skill Coverage",
+            "type": "number"
+          },
+          "text_similarity": {
+            "description": "Engine similarity of resume and job text",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Text Similarity",
+            "type": "number"
+          },
+          "title_similarity": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Resume headline vs. job title",
+            "title": "Title Similarity"
+          }
+        },
+        "required": [
+          "skill_coverage",
+          "text_similarity"
+        ],
+        "title": "ScoreComponents",
+        "type": "object"
+      },
+      "SkillGap": {
+        "properties": {
+          "example_job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Example Job Ids",
+            "type": "array"
+          },
+          "job_count": {
+            "description": "Top-N jobs that require this skill and the resume lacks",
+            "title": "Job Count",
+            "type": "integer"
+          },
+          "share": {
+            "description": "job_count / analysed jobs",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share",
+            "type": "number"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "unlocks": {
+            "description": "Jobs whose fit band would improve if this skill were added",
+            "minimum": 0.0,
+            "title": "Unlocks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skill",
+          "job_count",
+          "share",
+          "unlocks"
+        ],
+        "title": "SkillGap",
+        "type": "object"
+      },
+      "SkillSpan": {
+        "properties": {
+          "end": {
+            "minimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "skill": {
+            "description": "Canonical skill name",
+            "title": "Skill",
+            "type": "string"
+          },
+          "start": {
+            "description": "Character offset in description",
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skill",
+          "start",
+          "end"
+        ],
+        "title": "SkillSpan",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "description": "Required when the server sets MATCHER_API_KEYS.",
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "Resume parsing, resume-job scoring, job ranking and skill-gap explanations.",
+    "title": "Resume-to-Job Matcher API",
+    "version": "1.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/admin/stats": {
+      "get": {
+        "description": "Feedback, cache and traffic statistics plus the latest benchmark results.",
+        "operationId": "admin_stats_admin_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Admin Stats",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/engines": {
+      "get": {
+        "operationId": "engines_engines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnginesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Engines",
+        "tags": [
+          "Monitoring"
+        ]
+      }
+    },
+    "/feedback": {
+      "post": {
+        "description": "Store thumbs up/down feedback. Resume IDs are stored hashed, never raw text.",
+        "operationId": "record_feedback_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Record Feedback",
+        "tags": [
+          "Feedback"
+        ]
+      }
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "live_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live",
+        "tags": [
+          "Monitoring"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "Monitoring"
+        ]
+      }
+    },
+    "/insights/gaps": {
+      "post": {
+        "description": "Missing skills aggregated over the resume's top-N jobs, ranked by how many jobs each would unlock.",
+        "operationId": "skill_gaps_insights_gaps_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Skill Gaps",
+        "tags": [
+          "Insights"
+        ]
+      }
+    },
+    "/jobs": {
+      "get": {
+        "description": "Browse and filter the indexed (deduplicated) jobs, with facet counts for the filter panel.",
+        "operationId": "search_jobs_jobs_get",
+        "parameters": [
+          {
+            "description": "Free text over title, role, company and skills",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Free text over title, role, company and skills",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Search Jobs",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "description": "One job with its full description and the character spans of each recognised skill.",
+        "operationId": "job_detail_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Job Detail",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/match": {
+      "post": {
+        "description": "0-100 match score plus skill gap for one resume and one job description.",
+        "operationId": "match_pair_match_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Match Pair",
+        "tags": [
+          "Matching"
+        ]
+      }
+    },
+    "/parse": {
+      "post": {
+        "description": "Parse an uploaded PDF/DOCX/TXT or pasted text. Files are processed in memory only.",
+        "operationId": "parse_resume_parse_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_resume_parse_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParsedResume"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Parse Resume",
+        "tags": [
+          "Parsing"
+        ]
+      }
+    },
+    "/rank": {
+      "post": {
+        "description": "Top-k jobs from the indexed corpus for a resume, with skill gaps.\nIdentical requests are served from a short-lived cache (header ``X-Cache: hit``).",
+        "operationId": "rank_top_jobs_rank_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Rank Top Jobs",
+        "tags": [
+          "Ranking"
+        ]
+      }
+    },
+    "/resume/review": {
+      "post": {
+        "description": "Rule-based resume health check (contact info, sections, quantified achievements, length).",
+        "operationId": "review_resume_resume_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Review Resume",
+        "tags": [
+          "Insights"
+        ]
+      }
+    }
+  }
+}
