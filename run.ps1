@@ -8,19 +8,27 @@
        (a stamp in .venv records a hash of the requirements files).
     3. Builds the TF-IDF/FAISS artifacts and the re-ranker job-vector cache
        only when files in models/ are missing.
-    4. Starts the API in the background, waits for /health/ready, then runs
-       the Streamlit UI. Ctrl+C (or closing the UI) stops both.
+    4. With Node.js 20.19+: runs `npm ci` in web/ when package-lock.json changed
+       and `npm run build` when the web sources changed.
+    5. Starts the API in the background, waits for /health/ready, then serves the
+       web app (vite preview, /api proxied to the API) on http://localhost:8501.
+       Without Node (or with -Legacy) the legacy Streamlit UI runs there instead.
+       Ctrl+C (or closing the UI) stops both.
+
+    MATCHER_VENV=<dir> uses an existing virtual environment instead of .venv.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File run.ps1
     powershell -ExecutionPolicy Bypass -File run.ps1 -ApiOnly -Port 9000
+    powershell -ExecutionPolicy Bypass -File run.ps1 -Legacy
     powershell -ExecutionPolicy Bypass -File run.ps1 -Smoke
 #>
 [CmdletBinding()]
 param(
     [int]$Port = 8000,       # API port
-    [int]$UiPort = 8501,     # Streamlit port
+    [int]$UiPort = 8501,     # UI port (web app, or Streamlit with -Legacy)
     [switch]$ApiOnly,        # start the API only (no UI)
+    [switch]$Legacy,         # run the legacy Streamlit UI instead of the web app
     [switch]$NoBrowser,      # do not open a browser tab
     [switch]$Setup,          # install + build, then exit
     [switch]$Smoke           # install + build, start the API, run smoke checks, stop
@@ -33,9 +41,9 @@ Set-Location $Root
 $TorchSpec = 'torch==2.15.0'
 $TorchIndex = 'https://download.pytorch.org/whl/cpu'
 $ReqFiles = @('backend/requirements.txt', 'frontend/requirements.txt')
-$VenvPy = Join-Path $Root '.venv\Scripts\python.exe'
-$Stamp = Join-Path $Root '.venv\.matcher-deps.sha256'
 $LogDir = Join-Path $Root 'data\logs'
+$WebDir = Join-Path $Root 'web'
+$MinNode = [version]'20.19.0'
 
 function Write-Step([string]$msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Fail([string]$msg) { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
@@ -70,6 +78,15 @@ $env:PYTHONUNBUFFERED = '1'
 if (-not $env:API_URL) { $env:API_URL = "http://localhost:$Port" }
 
 # ---------------------------------------------------------------- Python + venv
+# MATCHER_VENV points at an existing virtual environment (e.g. one shared by several checkouts).
+$VenvDir = Join-Path $Root '.venv'
+if ($env:MATCHER_VENV) {
+    $VenvDir = $env:MATCHER_VENV
+    if (-not [IO.Path]::IsPathRooted($VenvDir)) { $VenvDir = Join-Path $Root $VenvDir }
+}
+$VenvPy = Join-Path $VenvDir 'Scripts\python.exe'
+$Stamp = Join-Path $VenvDir '.matcher-deps.sha256'
+
 function Find-Python {
     # Returns @(exe, extra-args) for Python 3.12 (3.11+ accepted with a warning).
     $candidates = @(@('py', '-3.12'), @('python', ''), @('python3', ''))
@@ -101,10 +118,11 @@ if ($longPaths -ne 1 -and $Root.Length -gt 90 -and -not (Test-Path $Stamp)) {
 }
 
 if (-not (Test-Path $VenvPy)) {
+    if ($env:MATCHER_VENV) { Fail "MATCHER_VENV=$($env:MATCHER_VENV) has no Scripts\python.exe" }
     $found = Find-Python
     if (-not $found) { Fail 'Python 3.12 not found. Install it from https://www.python.org/downloads/ (or: winget install Python.Python.3.12).' }
     Write-Step "Creating .venv with $($found[0]) $($found[1] -join ' ')"
-    Invoke-Native $found[0] (@($found[1]) + @('-m', 'venv', '.venv'))
+    Invoke-Native $found[0] (@($found[1]) + @('-m', 'venv', $VenvDir))
 }
 
 # ---------------------------------------------------------------- dependencies
@@ -145,6 +163,87 @@ if ($missing.Count -gt 0) {
 if (-not (Test-Path (Join-Path $ModelsDir 'lgbm_job_vectors.npz'))) {
     Write-Step 'Precomputing re-ranker job vectors (one-off)'
     Invoke-Native $VenvPy @('-c', "from backend.src.engines import load_engines; r = load_engines(); print('engines:', list(r.engines), r.errors)")
+}
+
+# ---------------------------------------------------------------- web app (Node)
+function Get-NodeVersion {
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) { return $null }
+    try { $v = "$(& node --version 2>$null)".Trim().TrimStart('v') } catch { return $null }
+    if ($LASTEXITCODE -ne 0 -or -not $v) { return $null }
+    try { return [version]($v -replace '[^0-9.].*$', '') } catch { return $null }
+}
+
+# Newest write time of the files the web build depends on.
+function Get-WebSourceTime {
+    $items = @()
+    foreach ($d in @('src', 'public')) {
+        $p = Join-Path $WebDir $d
+        if (Test-Path $p) { $items += @(Get-ChildItem $p -Recurse -File) }
+    }
+    foreach ($f in @('index.html', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json',
+                     'tsconfig.node.json', '.env', '.env.production', 'node_modules\.nokri-lock.sha256')) {
+        $p = Join-Path $WebDir $f
+        if (Test-Path $p) { $items += @(Get-Item $p) }
+    }
+    return ($items | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
+}
+
+# npm ci when package-lock.json changed, npm run build when the sources changed.
+function Initialize-Web {
+    $npm = 'npm.cmd'
+    if ($IsWindows -eq $false) { $npm = 'npm' }   # PowerShell 7 on Linux/macOS
+    $lockWant = "$(& $VenvPy -c $hashCode 'npm-ci' (Join-Path $WebDir 'package-lock.json'))".Trim()
+    $lockStamp = Join-Path $WebDir 'node_modules\.nokri-lock.sha256'
+    $lockHave = ''
+    if (Test-Path $lockStamp) { $lockHave = "$(Get-Content $lockStamp -Raw)".Trim() }
+    Push-Location $WebDir
+    try {
+        if ($lockHave -ne $lockWant) {
+            Write-Step 'Installing web dependencies (npm ci)'
+            Invoke-Native $npm @('ci', '--no-audit', '--no-fund')
+            Set-Content -Path $lockStamp -Value $lockWant -Encoding ascii
+        } else {
+            Write-Step 'Web dependencies up to date'
+        }
+        # An API started with MATCHER_API_KEYS needs a key: VITE_API_KEY, else the Streamlit API_KEY.
+        if (-not $env:VITE_API_KEY -and $env:API_KEY) { $env:VITE_API_KEY = $env:API_KEY }
+        $buildWant = "$(& $VenvPy -c $hashCode "vite-key:$($env:VITE_API_KEY)")".Trim()
+        $buildStamp = Join-Path $WebDir 'node_modules\.nokri-build.sha256'
+        $buildHave = ''
+        if (Test-Path $buildStamp) { $buildHave = "$(Get-Content $buildStamp -Raw)".Trim() }
+        $index = Join-Path $WebDir 'dist\index.html'
+        $stale = -not (Test-Path $index)
+        if (-not $stale) { $stale = (Get-WebSourceTime) -gt (Get-Item $index).LastWriteTimeUtc }
+        if ($stale -or $buildHave -ne $buildWant) {
+            Write-Step 'Building the web app (npm run build)'
+            Invoke-Native $npm @('run', 'build')
+            Set-Content -Path $buildStamp -Value $buildWant -Encoding ascii
+        } else {
+            Write-Step 'Web app build up to date'
+        }
+    } finally {
+        Pop-Location
+    }
+}
+
+$UiMode = 'none'
+if (-not $ApiOnly -and -not $Smoke) {
+    if ($Legacy) {
+        $UiMode = 'streamlit'
+    } else {
+        $nodeVer = Get-NodeVersion
+        if ($nodeVer -and $nodeVer -ge $MinNode) {
+            $UiMode = 'web'
+            Write-Step "Node.js $nodeVer found: preparing the web app"
+            Initialize-Web
+        } else {
+            $why = 'Node.js was not found'
+            if ($nodeVer) { $why = "Node.js $nodeVer is too old" }
+            Write-Warning ("$why; the new web app needs Node.js $MinNode or newer (https://nodejs.org, " +
+                           'or: winget install OpenJS.NodeJS.LTS). Falling back to the legacy Streamlit UI.')
+            $UiMode = 'streamlit'
+        }
+    }
 }
 
 if ($Setup) { Write-Step 'Setup complete'; exit 0 }
@@ -223,11 +322,19 @@ try {
         if (-not $NoBrowser) { Start-Process "$BaseUrl/docs" }
         Get-Content $ApiErr -Wait -Tail 0
     } else {
-        # Headless avoids Streamlit's first-run e-mail prompt; we open the browser once it is up.
-        Write-Step "Starting UI on http://localhost:$UiPort  (Ctrl+C to stop both)"
-        $ui = Start-Process -FilePath $VenvPy -PassThru -NoNewWindow -ArgumentList @(
-            '-m', 'streamlit', 'run', 'frontend/app.py', '--server.port', "$UiPort",
-            '--server.address', '127.0.0.1', '--server.headless', 'true', '--browser.gatherUsageStats', 'false')
+        if ($UiMode -eq 'web') {
+            # vite preview serves web/dist and proxies /api/* to API_TARGET (see web/vite.config.ts).
+            Write-Step "Starting web app on http://localhost:$UiPort  (Ctrl+C to stop both)"
+            $env:API_TARGET = "http://127.0.0.1:$Port"
+            $ui = Start-Process -FilePath 'node' -PassThru -NoNewWindow -WorkingDirectory $WebDir -ArgumentList @(
+                'node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', "$UiPort", '--strictPort')
+        } else {
+            # Headless avoids Streamlit's first-run e-mail prompt; we open the browser once it is up.
+            Write-Step "Starting legacy Streamlit UI on http://localhost:$UiPort  (Ctrl+C to stop both)"
+            $ui = Start-Process -FilePath $VenvPy -PassThru -NoNewWindow -ArgumentList @(
+                '-m', 'streamlit', 'run', 'frontend/app.py', '--server.port', "$UiPort",
+                '--server.address', '127.0.0.1', '--server.headless', 'true', '--browser.gatherUsageStats', 'false')
+        }
         $deadline = (Get-Date).AddSeconds(60)
         while ((Get-Date) -lt $deadline -and -not $ui.HasExited -and -not (Test-PortBusy $UiPort)) { Start-Sleep -Milliseconds 500 }
         if (-not $NoBrowser -and -not $ui.HasExited) { Start-Process "http://localhost:$UiPort" }
