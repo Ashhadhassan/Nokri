@@ -28,9 +28,9 @@ export function AppShell() {
       </a>
       <header className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:px-6">
-          <NavLink to="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight sm:mr-6">
+          <NavLink to="/" aria-label="Nokri home" className="mr-1 flex shrink-0 items-center gap-2 font-semibold tracking-tight sm:mr-6">
             <img src="/favicon.svg" alt="" className="size-7" />
-            <span>Nokri</span>
+            <span className="hidden sm:inline">Nokri</span>
           </NavLink>
           <nav aria-label="Main" className="flex items-center gap-1">
             {NAV.map(({ to, label, icon: Icon }) => (
