@@ -1,4 +1,6 @@
-# 🎯 Resume-to-Job Matcher
+# Nokri
+
+Resume-to-job matching with skill-gap explanations: a FastAPI service with three ranking engines and a React web app.
 
 Upload a resume and see the jobs you fit best and the skills to learn next. Nokri scores a resume against every job, shows a **fit band** (Strong / Good / Partial / Weak) with a "why this score" breakdown, and turns the missing skills into a learning roadmap.
 
@@ -84,7 +86,7 @@ web/                React + TypeScript + Tailwind app (Vite); typed client gener
 frontend/app.py     Legacy Streamlit client (run.ps1 -Legacy, or compose profile `legacy`)
 data/processed/     Job corpus, resumes, skills taxonomy (committed)
 models/             LightGBM model + calibration (committed); TF-IDF/FAISS are built
-docs/               Benchmarks, audit report, improvement plan
+docs/               Benchmarks, performance notes, audit report, roadmap
 ```
 
 ---
@@ -241,4 +243,10 @@ The `/rank` cache key is a SHA-256 over the resume text, the resolved engine, `t
 - **Fairness check is limited.** Swapping candidate names doesn't change scores, but the check is narrow: the engines don't see names at all. Proxy attributes (schools, locations, career gaps) haven't been audited yet.
 - **Advisory only.** This is a skill-gap and job-discovery tool, not a system for screening or rejecting candidates.
 - **Small corpus.** 337 distinct jobs, and the text is synthetic. Treat the rankings as a demo of the method, not as labour-market coverage.
-- **Roadmap.** See [`docs/IMPROVEMENT_PLAN.md`](docs/IMPROVEMENT_PLAN.md). Earlier audit claims are corrected in the addendum to [`docs/INDEPENDENT_AUDIT_REPORT.md`](docs/INDEPENDENT_AUDIT_REPORT.md).
+- **Roadmap.** Open work is listed in [`docs/ROADMAP.md`](docs/ROADMAP.md). Earlier audit claims are corrected in the addendum to [`docs/design_and_privacy_audit.md`](docs/design_and_privacy_audit.md).
+
+---
+
+## License
+
+[MIT](LICENSE)
