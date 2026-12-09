@@ -2,7 +2,7 @@
  * The main v2 journey against the MSW mock build (see playwright.config.ts):
  * sample resume -> jobs -> save -> detail -> shortlist -> CSV export -> profile -> insights -> theme.
  *
- * Selectors use only the accessible names agreed with the page tracks (docs/V2_PLAN.md §4),
+ * Selectors use only the accessible names each page commits to,
  * so markup can change freely as long as those names stay.
  */
 import { expect, test, type Page } from '@playwright/test'

@@ -1,6 +1,5 @@
 /**
- * All routes, fixed in Phase 0 so parallel tracks never edit this file.
- * Each page file is owned by one track (see docs/V2_PLAN.md §4).
+ * All routes. Each page is lazy-loaded from web/src/pages.
  */
 import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'

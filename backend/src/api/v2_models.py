@@ -1,8 +1,8 @@
 """
-v2 API contract (frozen at the end of Phase 0 of docs/V2_PLAN.md).
+v2 API contract (frozen before the web app was built against it).
 
 The web app's typed client and mock server are generated from the OpenAPI spec
-built from these models, so changing a field here breaks the UI tracks: change
+built from these models, so changing a field here breaks the web app: change
 it only together with web/src/api and web/src/mocks/fixtures.
 """
 
