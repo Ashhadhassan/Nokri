@@ -5,11 +5,13 @@ A thin client: every operation goes through the FastAPI backend at API_URL, so
 models are loaded once (in the API) and this container needs no ML libraries.
 
 Run:  API_URL=http://localhost:8000 streamlit run frontend/app.py
+Set API_KEY when the API requires one (MATCHER_API_KEYS); it is sent as X-API-Key.
 """
 
 import html
 import json
 import os
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +20,8 @@ import streamlit as st
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 TIMEOUT = float(os.environ.get("API_TIMEOUT", "30"))
+API_KEY = os.environ.get("API_KEY", "").strip()
+API_HEADERS = {"X-API-Key": API_KEY} if API_KEY else {}
 BENCHMARK_JSON = Path(__file__).resolve().parents[1] / "docs" / "benchmark_results.json"
 ENGINE_LABELS = {
     "tfidf": "TF-IDF (lexical)",
@@ -42,7 +46,7 @@ class ApiError(RuntimeError):
 
 def api(method: str, path: str, **kwargs):
     try:
-        r = requests.request(method, f"{API_URL}{path}", timeout=TIMEOUT, **kwargs)
+        r = requests.request(method, f"{API_URL}{path}", timeout=TIMEOUT, headers=API_HEADERS, **kwargs)
     except requests.RequestException as e:
         raise ApiError(f"Cannot reach the API at {API_URL}: {e}") from e
     if r.status_code >= 400:
@@ -73,13 +77,52 @@ def pills(skills, cls):
     return "".join(f"<span class='pill {cls}'>{html.escape(s)}</span>" for s in skills)
 
 
+def _metric_label(m):
+    if m.endswith("_minus_tfidf_job_ci"):
+        return m[: -len("_minus_tfidf_job_ci")].upper() + " vs tfidf (job-clustered CI)"
+    if m.endswith("_minus_tfidf"):
+        return m[: -len("_minus_tfidf")].upper() + " vs tfidf"
+    return m.upper()
+
+
+def _fmt_ci(v):
+    """[mean, lo, hi] -> 'mean [lo, hi]'; a bare [lo, hi] interval -> '[lo, hi]'."""
+    if len(v) == 3:
+        return f"{v[0]:.3f} [{v[1]:.3f}, {v[2]:.3f}]"
+    if len(v) == 2:
+        return f"[{v[0]:.3f}, {v[1]:.3f}]"
+    return ", ".join(f"{x:.3f}" for x in v)
+
+
+# -------------------------------------------------------------- legacy banner
+NEW_UI_URL = os.environ.get("NEW_UI_URL", "http://localhost:8501").strip()
+st.info(
+    "This is the **legacy Streamlit UI**, kept as an internal admin and benchmarks tool. "
+    f"The new Nokri web app is the default UI: [{NEW_UI_URL}]({NEW_UI_URL}).",
+    icon="ℹ️",
+)
+
 # -------------------------------------------------------------- sidebar
 st.sidebar.title("🎯 Job Matcher")
+def wait_for_api(timeout_s: float = 180.0):
+    """The API needs ~30 s to load its models, so wait for it instead of failing on first load."""
+    deadline = time.monotonic() + timeout_s
+    with st.spinner(f"Waiting for the API at {API_URL} to finish loading models..."):
+        while True:
+            try:
+                return get_health()
+            except ApiError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(2)
+
+
 try:
-    health = get_health()
+    health = wait_for_api()
 except ApiError as e:
     st.error(str(e))
-    st.info("Start the API first:  `uvicorn backend.src.api.main:app --port 8000`")
+    st.info("Start the API first: `./run.ps1` (Windows) or `./run.sh`, "
+            "or `uvicorn backend.src.api.main:app --port 8000`.")
     st.stop()
 
 engines = health["engines"]
@@ -200,10 +243,9 @@ else:
         for bname, b in res["benchmarks"].items():
             st.subheader({"hf_test": "Human-labelled pairs (held-out jobs)",
                           "legacy_locked_100": "Legacy 100-pair set (heuristic labels)"}.get(bname, bname))
-            rows = [{"Engine": e, **{m.upper(): f"{v[0]:.3f} [{v[1]:.3f}, {v[2]:.3f}]"
-                                     for m, v in r.items() if m != "score_ms_p95"}}
+            rows = [{"Engine": e, **{_metric_label(m): _fmt_ci(v) for m, v in r.items() if isinstance(v, list)}}
                     for e, r in b["results"].items()]
-            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+            st.dataframe(pd.DataFrame(rows).fillna("–"), width="stretch", hide_index=True)
         st.subheader("rank_jobs latency")
         st.dataframe(pd.DataFrame([{"Engine": e, "p50 ms": round(v["p50_ms"], 1), "p95 ms": round(v["p95_ms"], 1)}
                                    for e, v in res["rank_latency"].items()]), hide_index=True)

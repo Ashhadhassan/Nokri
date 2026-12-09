@@ -1,0 +1,18 @@
+{
+  "status": "ok",
+  "engines": [
+    "tfidf",
+    "faiss",
+    "lgbm"
+  ],
+  "unavailable_engines": {},
+  "default_engine": "tfidf",
+  "total_jobs_indexed": 337,
+  "version": "1.1.0",
+  "backends": {
+    "feedback": "sqlite",
+    "rate_limit": "memory",
+    "cache": "memory",
+    "auth": "disabled"
+  }
+}

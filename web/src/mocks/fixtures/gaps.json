@@ -1,0 +1,136 @@
+{
+  "analyzed_jobs": 20,
+  "current_skills": [
+    "Agile",
+    "Amazon Web Services",
+    "CI/CD",
+    "Computer Science",
+    "Django",
+    "Docker",
+    "FastAPI",
+    "Flask",
+    "Git",
+    "Kubernetes",
+    "Linux",
+    "Logistics",
+    "PostgreSQL",
+    "Python",
+    "REST APIs",
+    "RabbitMQ",
+    "Redis",
+    "SQL",
+    "Web Services"
+  ],
+  "gaps": [
+    {
+      "skill": "Database",
+      "job_count": 8,
+      "share": 0.4,
+      "unlocks": 6,
+      "example_job_ids": [
+        "2808730603865187",
+        "1536525374644040",
+        "2186900534995749"
+      ]
+    },
+    {
+      "skill": "Computer Programming",
+      "job_count": 5,
+      "share": 0.25,
+      "unlocks": 5,
+      "example_job_ids": [
+        "2808730603865187",
+        "1536525374644040",
+        "1766875174350447"
+      ]
+    },
+    {
+      "skill": "Java (Computer Programming)",
+      "job_count": 5,
+      "share": 0.25,
+      "unlocks": 4,
+      "example_job_ids": [
+        "2808730603865187",
+        "1536525374644040",
+        "1766875174350447"
+      ]
+    },
+    {
+      "skill": "React",
+      "job_count": 4,
+      "share": 0.2,
+      "unlocks": 4,
+      "example_job_ids": [
+        "1610592842191022",
+        "1378095303036012",
+        "1459743010192052"
+      ]
+    },
+    {
+      "skill": "Logic",
+      "job_count": 4,
+      "share": 0.2,
+      "unlocks": 3,
+      "example_job_ids": [
+        "2808730603865187",
+        "1536525374644040",
+        "2186900534995749"
+      ]
+    },
+    {
+      "skill": "Microsoft Azure",
+      "job_count": 3,
+      "share": 0.15,
+      "unlocks": 3,
+      "example_job_ids": [
+        "161230026511942",
+        "2276733529605345",
+        "1662109777348888"
+      ]
+    },
+    {
+      "skill": "Statistics",
+      "job_count": 4,
+      "share": 0.2,
+      "unlocks": 2,
+      "example_job_ids": [
+        "2447681687654738",
+        "1140429647542292",
+        "2597584253329549"
+      ]
+    },
+    {
+      "skill": "Angular",
+      "job_count": 3,
+      "share": 0.15,
+      "unlocks": 2,
+      "example_job_ids": [
+        "1610592842191022",
+        "1459743010192052",
+        "398454096642776"
+      ]
+    },
+    {
+      "skill": "Data Storage",
+      "job_count": 3,
+      "share": 0.15,
+      "unlocks": 1,
+      "example_job_ids": [
+        "2808730603865187",
+        "2186900534995749",
+        "2447681687654738"
+      ]
+    },
+    {
+      "skill": "JavaScript",
+      "job_count": 3,
+      "share": 0.15,
+      "unlocks": 1,
+      "example_job_ids": [
+        "1610592842191022",
+        "1459743010192052",
+        "398454096642776"
+      ]
+    }
+  ]
+}

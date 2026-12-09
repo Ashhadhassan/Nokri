@@ -1,0 +1,41 @@
+{
+  "score": 78,
+  "checks": [
+    {
+      "id": "has_contact",
+      "status": "pass",
+      "title": "Contact details",
+      "detail": "Email and phone number found."
+    },
+    {
+      "id": "sections",
+      "status": "pass",
+      "title": "Standard sections",
+      "detail": "Experience, Education and Skills sections found."
+    },
+    {
+      "id": "quantified_achievements",
+      "status": "warn",
+      "title": "Quantified achievements",
+      "detail": "Only 2 bullet points contain numbers. Add metrics such as latency, revenue or team size."
+    },
+    {
+      "id": "length",
+      "status": "pass",
+      "title": "Length",
+      "detail": "About 420 words: a good length for 5+ years of experience."
+    },
+    {
+      "id": "skills_count",
+      "status": "pass",
+      "title": "Recognised skills",
+      "detail": "19 skills recognised."
+    },
+    {
+      "id": "action_verbs",
+      "status": "fail",
+      "title": "Weak openings",
+      "detail": "4 bullets start with 'Responsible for'. Start with an action verb instead."
+    }
+  ]
+}

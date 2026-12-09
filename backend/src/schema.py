@@ -3,7 +3,7 @@ Shared Data Schemas and Type Definitions for the Resume-to-Job Matcher system.
 Ensures consistency across data pipelines, models, and API endpoints.
 """
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,36 @@ RESUME_CAT_COL = "category"
 RESUME_TEXT_COL = "raw_text"
 RESUME_SKILLS_COL = "skills"
 RESUME_SPLIT_COL = "split"
+
+
+# ---------------------------------------------------------
+# v2 score explanation (see backend/src/api/v2_models.py)
+# ---------------------------------------------------------
+FitBand = Literal["strong", "good", "partial", "weak"]
+ExperienceStatus = Literal["meets", "below", "above", "unknown"]
+
+
+class ScoreComponents(BaseModel):
+    """Why a job scored what it did. Every value is 0..1; None when it can't be computed."""
+    skill_coverage: float = Field(..., ge=0, le=1, description="Share of the job's skills found in the resume")
+    text_similarity: float = Field(..., ge=0, le=1, description="Engine similarity of resume and job text")
+    experience_fit: Optional[float] = Field(None, ge=0, le=1, description="1 = meets the required years")
+    title_similarity: Optional[float] = Field(None, ge=0, le=1, description="Resume headline vs. job title")
+
+
+class ExperienceFit(BaseModel):
+    required_min: Optional[float] = Field(None, description="Parsed from the job, e.g. '5 to 15 Years' -> 5")
+    required_max: Optional[float] = None
+    candidate_years: Optional[float] = None
+    status: ExperienceStatus = "unknown"
+
+
+class FitInfo(BaseModel):
+    """Calibrated view of a raw score, comparable across engines."""
+    fit_band: FitBand
+    percentile: float = Field(..., ge=0, le=100, description="Score percentile within this engine's score distribution")
+    components: ScoreComponents
+    experience: ExperienceFit = Field(default_factory=ExperienceFit)
 
 
 class JobPosting(BaseModel):
@@ -57,6 +87,7 @@ class MatchResult(BaseModel):
     explanation: str = Field(..., description="Explainable justification of the match")
     title: Optional[str] = None
     company: Optional[str] = None
+    fit: Optional[FitInfo] = Field(None, description="v2: calibrated band, percentile and score breakdown")
 
 
 class RankedJobItem(BaseModel):
@@ -71,3 +102,6 @@ class RankedJobItem(BaseModel):
     missing_skills: List[str] = Field(default_factory=list)
     explanation: str
     posting_count: int = Field(1, description="How many postings share this exact job text")
+    role: Optional[str] = None
+    experience: Optional[str] = Field(None, description="As written in the posting, e.g. '5 to 15 Years'")
+    fit: Optional[FitInfo] = Field(None, description="v2: calibrated band, percentile and score breakdown")

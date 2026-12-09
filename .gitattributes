@@ -1,0 +1,18 @@
+# Model files must keep LF line endings: LightGBM fails to parse CRLF on Windows checkouts.
+models/*.txt -text
+models/*.json -text
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.pdf binary
+*.docx binary
+# Web app: the nginx entrypoint script and config run in Linux containers.
+web/nginx/* text eol=lf
+web/public/mockServiceWorker.js text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary

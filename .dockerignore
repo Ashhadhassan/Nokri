@@ -14,3 +14,12 @@ models/*.bin
 models/faiss_metadata.parquet
 *.docx
 docs/*.md
+!data/samples/*.docx
+# The web image builds from web/ with its own web/.dockerignore; keep its heavy
+# local folders out of the repo-root context used by the API and Streamlit images.
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+web/blob-report
+web/.lighthouseci

@@ -10,6 +10,7 @@ data/logs/
 models/*.pkl
 models/*.bin
 models/faiss_metadata.parquet
+models/lgbm_job_vectors.npz
 
 # Byte-compiled / optimized / Python
 __pycache__/
@@ -28,8 +29,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -58,3 +59,4 @@ Thumbs.db
 .ruff_cache/
 .coverage
 htmlcov/
+models/score_calibration.json

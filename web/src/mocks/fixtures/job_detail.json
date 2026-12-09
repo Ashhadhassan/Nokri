@@ -1,0 +1,36 @@
+{
+  "job_id": "161230026511942",
+  "title": "Software Engineer",
+  "role": "DevOps Engineer",
+  "company": "China Mobile",
+  "location": "San Jose, Costa Rica",
+  "experience": "3 to 10 Years",
+  "skills": [
+    "Amazon Web Services",
+    "Ansible",
+    "Bash",
+    "DevOps",
+    "Docker",
+    "Google Cloud Platform",
+    "Kubernetes",
+    "Microsoft Azure",
+    "Python",
+    "Troubleshoot",
+    "Automation and scripting (e.g.",
+    "Kubernetes) Infrastructure as Code (e.g."
+  ],
+  "posting_count": 242,
+  "description": "DevOps Engineers focus on automating and streamlining the development and deployment processes. They work to improve collaboration between development and IT operations, implementing tools and practices for continuous integration and continuous delivery (CI/CD). Key Responsibilities: Configure and maintain continuous integration and deployment (CI/CD) pipelines, ensuring efficient software delivery. Automate and streamline development and deployment processes. Monitor and troubleshoot system issues.",
+  "skill_spans": [
+    {
+      "skill": "CI/CD",
+      "start": 255,
+      "end": 260
+    },
+    {
+      "skill": "DevOps",
+      "start": 0,
+      "end": 6
+    }
+  ]
+}

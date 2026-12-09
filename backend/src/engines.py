@@ -32,7 +32,7 @@ class EngineRegistry:
         return getattr(tfidf, "total_indexed", 0) if tfidf else 0
 
 
-def load_engines(with_dense: bool = True) -> EngineRegistry:
+def load_engines(with_dense: bool = True, calibrate: bool = True) -> EngineRegistry:
     from backend.src.ranking.tfidf_ranker import TFIDFJobRanker
 
     settings = get_settings()
@@ -66,4 +66,19 @@ def load_engines(with_dense: bool = True) -> EngineRegistry:
             reg.errors.setdefault("lgbm", "needs the FAISS engine")
 
     reg.default = settings.default_engine if settings.default_engine in reg.engines else "tfidf"
+    if calibrate:
+        load_calibrations(reg)
     return reg
+
+
+def load_calibrations(reg: EngineRegistry) -> None:
+    """Score calibration for fit bands (models/score_calibration.json). Computed and
+    saved on first use when missing, so a fresh clone works; a failure only
+    disables fit info, never the engine."""
+    from backend.src.matching.fit import calibration_for
+
+    for name, engine in reg.engines.items():
+        try:
+            calibration_for(engine, persist=True)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Score calibration for %s unavailable: %s", name, e)

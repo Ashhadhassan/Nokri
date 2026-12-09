@@ -1,4 +1,42 @@
+# Full stack: web UI (nginx + React) + API + Postgres (feedback) + Redis (rate limits, /rank cache).
+#   docker compose up --build                     -> app on http://localhost:8501
+#   docker compose --profile legacy up --build    -> also the legacy Streamlit UI on :8502
+# Secrets default to dev values. Override them in a .env file next to this one:
+#   MATCHER_API_KEY=...   POSTGRES_PASSWORD=...
+# The API alone needs none of this: with no MATCHER_DATABASE_URL / MATCHER_REDIS_URL
+# it uses SQLite and in-process fallbacks (see README, "Configuration").
+
+x-healthcheck-timing: &timing
+  interval: 5s
+  timeout: 3s
+  retries: 20
+
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: matcher
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-matcher-dev}
+      POSTGRES_DB: matcher
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP: the init-time server only listens on the socket, so this waits for the real one.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U matcher -d matcher"]
+      <<: *timing
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    # Cache and rate-limit counters are disposable; an hourly snapshot is plenty.
+    command: ["redis-server", "--save", "3600", "1", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      <<: *timing
+    restart: unless-stopped
+
   backend:
     build:
       context: .
@@ -7,24 +45,56 @@ services:
       - "8000:8000"
     environment:
       MATCHER_CORS_ORIGINS: '["http://localhost:8501"]'
+      MATCHER_DATABASE_URL: postgresql+psycopg://matcher:${POSTGRES_PASSWORD:-matcher-dev}@postgres:5432/matcher
+      MATCHER_REDIS_URL: redis://redis:6379/0
+      MATCHER_API_KEYS: '["${MATCHER_API_KEY:-dev-local-key}"]'
+      MATCHER_RATE_LIMIT_REQUESTS: "120"
+      MATCHER_RATE_LIMIT_WINDOW_S: "60"
+      MATCHER_RANK_CACHE_TTL_S: "300"
+      # One worker per container keeps /metrics exact; scale with replicas instead.
       WEB_CONCURRENCY: "1"
-    volumes:
-      # Only feedback logs persist; model artifacts are baked into the image.
-      - feedback-logs:/app/data/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
+  # The new UI. nginx serves the SPA and proxies /api/* to the API, adding the API key
+  # server-side (API_KEY_FOR_PROXY), so the browser never holds it.
+  web:
+    build:
+      context: ./web
+    ports:
+      - "8501:80"
+    environment:
+      API_UPSTREAM: backend:8000
+      API_KEY_FOR_PROXY: ${MATCHER_API_KEY:-dev-local-key}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      <<: *timing
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Legacy Streamlit UI (internal admin / benchmarks), only with --profile legacy.
   frontend:
+    profiles: ["legacy"]
     build:
       context: .
       dockerfile: frontend/Dockerfile
     ports:
-      - "8501:8501"
+      - "8502:8501"
     environment:
       API_URL: http://backend:8000
+      API_KEY: ${MATCHER_API_KEY:-dev-local-key}
+      NEW_UI_URL: http://localhost:8501
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  feedback-logs:
+  pgdata:
+  redisdata:

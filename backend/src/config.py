@@ -7,7 +7,7 @@ repository root, never against the current working directory.
 
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -68,6 +68,10 @@ class Settings(BaseSettings):
         return self._abs(self.models_dir) / "lgbm_calibration.json"
 
     @property
+    def score_calibration_path(self) -> Path:
+        return self._abs(self.models_dir) / "score_calibration.json"
+
+    @property
     def feedback_path(self) -> Path:
         return self._abs(self.data_dir) / "logs" / "feedback.jsonl"
 
@@ -75,6 +79,24 @@ class Settings(BaseSettings):
     def _abs(p: Path) -> Path:
         p = Path(p)
         return p if p.is_absolute() else PROJECT_ROOT / p
+
+    # --- Production infrastructure (all optional: empty = zero-infra local mode)
+    database_url: str = ""  # SQLAlchemy URL for feedback; empty = SQLite in data/logs/feedback.db
+    redis_url: str = ""  # shared rate limits + /rank cache; empty = in-process fallbacks
+    api_keys: List[str] = Field(default_factory=list)  # JSON list; empty = auth disabled
+    # JSON list of keys allowed on /admin/*. Empty: admin is open only when auth is disabled (local dev).
+    admin_api_keys: List[str] = Field(default_factory=list)
+    rate_limit_requests: int = 120  # per identity per window; 0 disables
+    rate_limit_window_s: int = 60
+    rank_cache_ttl_s: int = 300  # 0 disables the /rank response cache
+    rank_cache_max_entries: int = 1024  # in-process cache only
+    metrics_enabled: bool = True
+
+    # --- Embedding backend (appended) ------------------------------------
+    embedding_backend: str = "torch"  # "torch" (sentence-transformers) or "onnx" (onnxruntime, no torch)
+    embedding_onnx_dir: Optional[Path] = None  # default: <models_dir>/onnx
+    embedding_onnx_quantized: bool = False  # use the dynamic-int8 graph instead of fp32
+    embedding_num_threads: int = 0  # intra-op threads for encoding; 0 = runtime default (all cores)
 
 
 @lru_cache

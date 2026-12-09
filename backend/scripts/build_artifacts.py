@@ -4,6 +4,8 @@ Builds every serving artifact from data/processed:
     models/tfidf_ranker.pkl        TF-IDF vectorizer + matrix over distinct jobs
     models/faiss_index.bin         MiniLM embeddings of the same jobs
     models/faiss_metadata.parquet  job metadata, row-aligned with both indexes
+    models/score_calibration.json  per-engine score distribution for fit bands
+                                   (backend/src/matching/fit.py)
 
 Usage (from the repo root):
     python -m backend.scripts.build_artifacts            # TF-IDF + FAISS
@@ -39,7 +41,21 @@ def build(dense: bool = True) -> None:
         retriever.save()
         print(f"FAISS: {retriever.index.ntotal:,} vectors saved to {s.faiss_index_path}")
 
+    calibrate(dense)
     print(f"Done in {time.time() - t0:.1f}s")
+
+
+def calibrate(dense: bool = True) -> None:
+    """Recompute the fit-band score calibration of every engine that loads (lgbm
+    too, when it has been trained). Engines that fail to load are skipped."""
+    from backend.src.engines import load_engines
+    from backend.src.matching.fit import calibration_for
+
+    reg = load_engines(with_dense=dense, calibrate=False)
+    for name, engine in reg.engines.items():
+        cal = calibration_for(engine, persist=True, force=True)
+        print(f"Calibration {name}: median {cal.quantiles[50]:.2f}, p90 {cal.quantiles[90]:.2f} "
+              f"-> {get_settings().score_calibration_path}")
 
 
 if __name__ == "__main__":

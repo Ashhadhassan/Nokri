@@ -6,6 +6,7 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from backend.src.api.v2_models import ProfileOverrides
 from backend.src.config import get_settings
 from backend.src.schema import RankedJobItem
 
@@ -20,6 +21,8 @@ class HealthResponse(BaseModel):
     default_engine: Optional[str] = None
     total_jobs_indexed: int
     version: str
+    backends: Dict[str, str] = Field(default_factory=dict,
+                                     description="Which implementation serves feedback, rate limits and cache.")
 
 
 class EnginesResponse(BaseModel):
@@ -28,7 +31,7 @@ class EnginesResponse(BaseModel):
     unavailable: Dict[str, str]
 
 
-class MatchRequest(BaseModel):
+class MatchRequest(ProfileOverrides):
     resume_text: str = Field(..., min_length=1, max_length=_MAX_TEXT)
     job_description: str = Field(..., min_length=1, max_length=_MAX_TEXT)
     job_title: Optional[str] = Field("Target Job", max_length=200)
@@ -39,9 +42,12 @@ class RankFilters(BaseModel):
     location: Optional[str] = Field(None, max_length=100)
     company: Optional[str] = Field(None, max_length=100)
     title: Optional[str] = Field(None, max_length=100)
+    role: Optional[str] = Field(None, max_length=100)
+    min_fit_band: Optional[Literal["strong", "good", "partial", "weak"]] = Field(
+        None, description="v2: drop jobs below this band")
 
 
-class RankRequest(BaseModel):
+class RankRequest(ProfileOverrides):
     resume_text: str = Field(..., min_length=1, max_length=_MAX_TEXT)
     top_k: int = Field(10, ge=1, le=50)
     model: Optional[EngineName] = None
@@ -65,3 +71,4 @@ class FeedbackRequest(BaseModel):
 
 class FeedbackResponse(BaseModel):
     status: str = "recorded"
+    id: Optional[int] = None
