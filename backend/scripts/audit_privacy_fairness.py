@@ -1,9 +1,9 @@
-"""Privacy, Fairness, and Claims Audit."""
+"""Privacy, fairness and claims checks (see docs/design_and_privacy_audit.md)."""
 import re
 
 import pandas as pd
 
-print("=== C4: PRIVACY & FAIRNESS ===")
+print("=== PRIVACY & FAIRNESS ===")
 
 # PII regex coverage
 pii_patterns = {
@@ -46,9 +46,9 @@ print(f'  Score (John): {s1}, (Jane): {s2}, (Muhammad): {s3}, (no name): {s4}')
 drift = max(s1,s2,s3,s4) - min(s1,s2,s3,s4)
 print(f'  Max score drift from name swap: {drift:.4f} (threshold: <2.0)')
 
-# C5: Claims check
+# Claims check
 print()
-print("=== C5: CLAIMS AUDIT ===")
+print("=== CLAIMS AUDIT ===")
 with open('README.md', encoding='utf-8') as f:
     readme = f.read()
 print('  Claims sub-second latency:', '< 2,000 ms' in readme or 'sub-second' in readme.lower())
